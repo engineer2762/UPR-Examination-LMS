@@ -127,7 +127,10 @@ else:
             'HOST': DB_HOST,
             'PORT': DB_PORT,
             'CONN_MAX_AGE': 60,
-            'OPTIONS': {'connect_timeout': 5},
+            'OPTIONS': {
+    'connect_timeout': 5,
+    'sslmode': os.environ.get('DB_SSLMODE', 'prefer'),
+},
         }
     }
 
