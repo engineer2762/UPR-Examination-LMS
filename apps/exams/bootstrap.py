@@ -12,6 +12,7 @@ from apps.academics.models import (
 from apps.exams import services as S
 from apps.exams.models import (
     AuditLog, Cutlist, DMC, FeeDeadline, FeePayment, MarksEntry, Penalty, StudentChallan, TranscriptRequest,
+    ResultModificationRequest,
 )
 
 User = get_user_model()
@@ -301,5 +302,18 @@ def build(user):
     D['me_email'] = user.email
     D['user'] = {'username': user.username, 'name': user.get_full_name() or user.username, 'role': role,
                  'college': college_code}
+    req_qs = ResultModificationRequest.objects.select_related('student__user', 'student__college', 'requested_by', 'reviewed_by')
+    if is_sa:
+        pass
+    elif is_ca:
+        req_qs = req_qs.filter(student__college__code=college_code)
+    else:
+        req_qs = req_qs.none()
+    D['resultModificationRequests'] = [{'id': r.id, 'roll': r.student.roll_number,
+        'name': r.student.user.get_full_name() or r.student.user.username,
+        'college': r.student.college.code, 'collegeName': r.student.college.name,
+        'current': r.current_status, 'requested': r.requested_status, 'reason': r.reason,
+        'status': r.status, 'requestedBy': r.requested_by.get_full_name() if r.requested_by else '',
+        'createdAt': iso(r.created_at.date())} for r in req_qs.order_by('-created_at')]
     return D
 

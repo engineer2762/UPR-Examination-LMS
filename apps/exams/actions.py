@@ -15,7 +15,7 @@ from apps.academics.models import (
 from apps.exams import services as S
 from apps.exams.models import (
     Cutlist, CutlistEntry, DMC, Degree, FeeDeadline, FeePayment, MarksEntry, MarksSheet, Penalty, ResultRecord,
-    RollNumberSlip, StudentChallan, Transcript, TranscriptRequest,
+    RollNumberSlip, StudentChallan, Transcript, TranscriptRequest, ResultModificationRequest,
 )
 
 User = get_user_model()
@@ -576,11 +576,42 @@ def result_modify(user, p):
 @action('result_request', (CA,))
 def result_request(user, p):
     st, rr = _result(user, p['pk'])
-    req(p, 'reason')
+    req(p, 'reason', 'to')
+    if p['to'] not in RESULT_STATES:
+        raise ActionError('Invalid requested result status.')
     if rr.notif_state != 'Final Notified':
         raise ActionError('A request is needed only for finally notified results.')
+    if ResultModificationRequest.objects.filter(student=st, status='Pending').exists():
+        raise ActionError('A pending modification request already exists for this result.')
+    ResultModificationRequest.objects.create(student=st, requested_by=user,
+        current_status=rr.effective_notif, requested_status=p['to'], reason=p['reason'])
     S.audit(user, 'Requested result modification', 'Result Notification', st.roll_number, st.college.code, 'Pending')
     return {'message': 'Request sent to the Controller of Examinations.'}
+
+
+@action('result_request_review', (SA,))
+def result_request_review(user, p):
+    req(p, 'request_id', 'decision')
+    if p['decision'] not in ('Approved', 'Rejected'):
+        raise ActionError('Decision must be Approved or Rejected.')
+    try:
+        request = ResultModificationRequest.objects.select_related('student', 'student__result').get(pk=p['request_id'])
+    except ResultModificationRequest.DoesNotExist:
+        raise ActionError('Modification request not found.', 404)
+    if request.status != 'Pending':
+        raise ActionError('This modification request has already been reviewed.')
+    request.status = p['decision']
+    request.reviewed_by = user
+    request.reviewed_at = timezone.now()
+    request.save(update_fields=['status', 'reviewed_by', 'reviewed_at'])
+    if p['decision'] == 'Approved':
+        rr = request.student.result
+        rr.notif_status = '' if request.requested_status == rr.dmc_status else request.requested_status
+        rr.verified = False
+        rr.save(update_fields=['notif_status', 'verified'])
+    S.audit(user, f'{p["decision"]} result modification request', 'Result Notification',
+            request.student.roll_number, request.student.college.code, p['decision'])
+    return {'message': f'Request {p["decision"].lower()}.'}
 
 
 @action('notif_state', (SA,))

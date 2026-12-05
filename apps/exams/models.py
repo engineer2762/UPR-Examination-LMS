@@ -326,3 +326,22 @@ class AuditLog(models.Model):
 
     class Meta:
         ordering = ['-when', '-id']
+
+
+class ResultModificationRequest(models.Model):
+    class Status(models.TextChoices):
+        PENDING = 'Pending', _('Pending')
+        APPROVED = 'Approved', _('Approved')
+        REJECTED = 'Rejected', _('Rejected')
+
+    student = models.ForeignKey(StudentProfile, on_delete=models.CASCADE, related_name='result_modification_requests')
+    requested_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True,
+                                     related_name='submitted_result_modification_requests')
+    reviewed_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+                                    related_name='reviewed_result_modification_requests')
+    current_status = models.CharField(max_length=20)
+    requested_status = models.CharField(max_length=20)
+    reason = models.TextField()
+    status = models.CharField(max_length=12, choices=Status.choices, default=Status.PENDING)
+    created_at = models.DateTimeField(auto_now_add=True)
+    reviewed_at = models.DateTimeField(null=True, blank=True)
