@@ -1,0 +1,46 @@
+UPR FYP PROJECT - REPAIR NOTES
+================================
+
+This package contains the full project source supplied in the uploaded ZIP,
+with the following corrections applied:
+
+1. apps/academics/forms.py
+   Corrected the Program reverse relationship used to filter programs for a
+   College Admin. The Program-side related_name is
+   `program_college_affiliations`, not `college_program_affiliations`.
+   College Admin program choices remain restricted to active affiliations
+   for that admin's own college.
+
+2. frontend/templates/
+   Removed 53 HTML comments that contained pseudo-Django template directives
+   such as `{% extends %}` and `{% block %}`. Django parses template tags even
+   inside HTML comments, so those comments could trigger template inheritance
+   errors. Existing standalone page markup and real Django template tags were
+   retained.
+
+3. frontend/templates/student/courses.html
+   Kept the real database-backed enrollment table and dynamic course fields.
+   With the invalid pseudo-directive removed, the template can render the
+   enrolled course code/title supplied by StudentCourseListView.
+
+4. requirements.txt
+   Converted the existing package list from UTF-16 to UTF-8. Package pins
+   were retained.
+
+PACKAGE CONTENTS
+----------------
+- Full project source, templates, assets, documentation, migrations and tests.
+- Existing db.sqlite3 was retained.
+- `.venv`, Python bytecode caches and `.git` metadata were excluded. Create a
+  fresh virtual environment and install requirements.txt on your computer.
+
+VERIFICATION LIMITS
+-------------------
+- Python source files passed Python compileall syntax compilation.
+- Django tests were NOT run in this environment because Django is not installed
+  in the execution environment. This package must still be tested locally
+  with `python manage.py check` and `python manage.py test`.
+- This is not a claim that every unfinished module in the project is complete.
+  The supplied project contains frontend modules for features whose backend
+  implementation may still be pending. Do not treat placeholder pages as
+  fully functional until their workflows are implemented and tested.

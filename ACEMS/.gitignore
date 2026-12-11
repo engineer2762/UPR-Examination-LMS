@@ -1,0 +1,36 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+
+# Virtual Environment
+.venv/
+.venv-*/
+env/
+venv/
+ENV/
+
+# Environment Variables & Secrets
+.env
+.env.local
+
+# Databases
+*.sqlite3
+db.sqlite3-journal
+
+# Media & Uploads (preserve .gitkeep)
+media/*
+!media/.gitkeep
+
+# Static files collected
+staticfiles/
+
+# Logs & temp
+*.log
+.DS_Store
+Thumbs.db
+
+# Private uploads (admission documents, notice attachments)
+private_media/

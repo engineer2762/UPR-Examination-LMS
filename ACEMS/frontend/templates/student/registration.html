@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Course Registration | UPR Examination &amp; LMS</title>
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+<link href="../../assets/css/style.css" rel="stylesheet">
+<link href="../../assets/css/forms.css" rel="stylesheet">
+<link href="../../assets/css/student.css" rel="stylesheet">
+</head>
+<body data-root="../../" data-role="student">
+<div id="app-navbar"></div><aside id="app-sidebar"></aside>
+<main class="upr-main">
+  <nav aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="dashboard.html">Home</a></li><li class="breadcrumb-item active">Course Registration</li></ol></nav>
+  <h1 class="page-title">Course Registration</h1>
+  <p class="page-desc">Review your academic information, complete the confirmation and select the courses for this semester. All required details must be confirmed before submission.</p>
+
+  {% if messages %}
+    {% for message in messages %}
+      <div class="alert alert-{{ message.tags|default:'info' }} alert-dismissible fade show" role="alert">
+        {{ message }}
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+      </div>
+    {% endfor %}
+  {% endif %}
+
+  <div id="regStatus"></div><div id="penaltyNotice"></div>
+  <form id="regForm" method="POST" action="{% url 'academics:student_course_registration' %}">
+    {% csrf_token %}
+    <div class="card mb-3">
+      <div class="card-header"><i class="bi bi-person-vcard me-2"></i>Student Information</div>
+      <div class="card-body"><div class="row g-3">
+        <div class="col-md-6"><label class="form-label">Student Name</label><input class="form-control" id="studentName" value="{{ student.user.get_full_name|default:'' }}" readonly required></div>
+        <div class="col-md-6"><label class="form-label">Father Name</label><input class="form-control" id="fatherName" value="{{ student.father_name }}" readonly required></div>
+        <div class="col-md-6"><label class="form-label">Registration Number</label><input class="form-control" id="regNo" value="{{ student.registration_number|default:'' }}" readonly required></div>
+        <div class="col-md-6"><label class="form-label">Roll Number</label><input class="form-control" id="rollNo" value="{{ student.roll_number }}" readonly required></div>
+        <div class="col-md-12"><label class="form-label">College</label><input class="form-control" id="collegeName" value="{{ student.college.name }}" readonly required></div>
+      </div></div>
+    </div>
+    <div class="card mb-3">
+      <div class="card-header"><i class="bi bi-mortarboard me-2"></i>Academic Information</div>
+      <div class="card-body"><div class="row g-3">
+        <div class="col-md-6"><label class="form-label">Program</label><input class="form-control" id="programName" value="{{ student.program.name }}" readonly required></div>
+        <div class="col-md-6"><label class="form-label">Discipline</label><input class="form-control" id="disciplineName" value="{{ student.program.discipline }}" readonly required></div>
+        <div class="col-md-6"><label class="form-label">Semester</label><input class="form-control" id="semesterName" value="Semester {{ student.current_semester.number|default:1 }}" readonly required></div>
+        <div class="col-md-6"><label class="form-label">Academic Session</label><input class="form-control" id="sessionName" value="{{ active_session.name }}" readonly required></div>
+      </div></div>
+    </div>
+    <div class="card mb-3">
+      <div class="card-header"><i class="bi bi-book me-2"></i>Select Courses</div>
+      <div class="card-body">
+        <p class="small text-muted">Theory and practical courses are identified separately. Select the courses you are registering for.</p>
+        <div class="list-group" id="courseChoices">
+          {% if available_offerings %}
+            {% for off in available_offerings %}
+              <label class="list-group-item d-flex align-items-start gap-2">
+                <input class="form-check-input mt-1" type="checkbox" name="course_offerings" value="{{ off.id }}" {% if off.id in registered_offering_ids %}checked disabled{% endif %}>
+                <span>
+                  <b>{{ off.course.code }} — {{ off.course.title }}</b>
+                  {% if off.id in registered_offering_ids %}
+                    <span class="badge text-bg-success ms-2">Registered</span>
+                  {% endif %}
+                  <small class="d-block text-muted">
+                    {{ off.course.get_course_type_display }} · {{ off.course.credit_hours }} credit hours
+                    {% if off.teacher %} · Instructor: {{ off.teacher.get_full_name|default:off.teacher.username }}{% endif %}
+                  </small>
+                </span>
+              </label>
+            {% endfor %}
+          {% else %}
+            <div class="alert alert-info mb-0">No course offerings currently available for registration.</div>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+    <div class="form-check mb-3">
+      <input class="form-check-input" type="checkbox" id="confirmDetails" name="confirm_details" required>
+      <label class="form-check-label" for="confirmDetails">I confirm that the displayed student and academic information is correct and all required fields have been reviewed.</label>
+    </div>
+    <button class="btn btn-primary" type="submit"><i class="bi bi-send me-1"></i>Submit Course Registration</button>
+  </form>
+</main>
+<footer id="app-footer"></footer>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="../../assets/js/main.js"></script><script src="../../assets/js/data.js"></script><script src="../../assets/js/components.js"></script><script src="../../assets/js/documents.js"></script><script src="../../assets/js/pdf.js"></script><script src="../../assets/js/student.js"></script>
+{% if not student %}
+<script>UPR.pages.sRegistration()</script>
+{% endif %}
+</body></html>

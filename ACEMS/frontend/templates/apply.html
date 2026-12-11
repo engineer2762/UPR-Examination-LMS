@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Online Admission | UPR Affiliated Colleges</title>
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+<link href="/assets/css/forms.css" rel="stylesheet">
+<style>
+body{background:linear-gradient(180deg,#eef3fb 0,#f7f9fd 340px);min-height:100vh}
+.hero{position:relative;overflow:hidden;background:linear-gradient(135deg,#14213d 0,#0b5cab 60%,#1e88e5 100%);color:#fff;padding:34px 0 70px}
+.hero::before,.hero::after{content:"";position:absolute;border-radius:50%;background:rgba(255,255,255,.07);animation:f-float 7s ease-in-out infinite}
+.hero::before{width:260px;height:260px;right:-60px;top:-90px}.hero::after{width:170px;height:170px;left:8%;bottom:-80px;animation-delay:-3s}
+.hero .brand{display:flex;align-items:center;gap:16px;position:relative;z-index:1;animation:f-rise .6s var(--f-ease) both}
+.hero img{width:68px;height:68px;object-fit:contain;background:#fff;border-radius:50%;padding:5px;box-shadow:0 6px 18px rgba(0,0,0,.25)}
+.hero h1{font-size:1.45rem;font-weight:800;margin:0}.hero .sub{opacity:.85;font-size:.9rem}
+.wrap{max-width:900px;margin-top:-44px;position:relative;z-index:2;padding-bottom:40px}
+.tabs-x{display:inline-flex;gap:4px;background:#fff;border-radius:14px;padding:5px;box-shadow:0 8px 24px rgba(20,33,61,.14);margin-bottom:18px;animation:f-rise .5s var(--f-ease) .1s both}
+.tabs-x a{padding:.5rem 1.1rem;border-radius:10px;font-weight:600;font-size:.88rem;color:#42536b;text-decoration:none;transition:all .2s}
+.tabs-x a:hover{background:#eef5fd;color:#0b5cab}.tabs-x a.on{background:linear-gradient(135deg,#1e88e5,#0b5cab);color:#fff;box-shadow:0 4px 12px rgba(30,136,229,.35)}
+.card-x{background:#fff;border:0;border-radius:20px;box-shadow:0 18px 50px rgba(20,33,61,.12);overflow:hidden;animation:f-rise .6s var(--f-ease) .15s both}
+.pbar{height:5px;background:#e6eef8}.pbar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#1e88e5,#2bbecb);transition:width .5s var(--f-ease)}
+.card-x .inner{padding:28px 30px}
+.sec{margin-bottom:26px;animation:f-rise .55s var(--f-ease) both}
+.sec:nth-of-type(1){animation-delay:.25s}.sec:nth-of-type(2){animation-delay:.35s}.sec:nth-of-type(3){animation-delay:.45s}.sec:nth-of-type(4){animation-delay:.55s}
+.sec-h{display:flex;align-items:center;gap:12px;margin-bottom:14px;padding-bottom:10px;border-bottom:2px dashed #e3ebf5}
+.sec-ic{width:40px;height:40px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:1.15rem;color:#fff;background:linear-gradient(135deg,#1e88e5,#2bbecb);box-shadow:0 5px 12px rgba(30,136,229,.3);flex:none}
+.sec-h h3{font-size:1.02rem;font-weight:700;margin:0;color:#14213d}.sec-h p{margin:0;font-size:.78rem;color:#8190a5}
+.photo-box{display:flex;align-items:center;gap:18px;background:#f5f9ff;border:2px dashed #b7d3f0;border-radius:16px;padding:16px;transition:border-color .2s,background .2s}
+.photo-box:hover{border-color:#1e88e5;background:#eef6ff}
+.photo-box img{width:86px;height:86px;object-fit:cover;border-radius:50%;border:3px solid #fff;box-shadow:0 5px 14px rgba(20,33,61,.2);background:#e6eef8;flex:none;transition:transform .3s var(--f-ease)}
+.photo-box img.set{animation:f-pop .45s var(--f-ease)}
+.submit-row{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-top:6px}
+.btn-submit{padding:.8rem 2rem;font-size:1rem}
+.note-x{font-size:.8rem;color:#6b7b92}
+.ok-ring{width:96px;height:96px;margin:0 auto 14px;display:block}
+.ok-ring circle{stroke:#43a047;stroke-width:4;fill:#f1faf2;stroke-dasharray:290;stroke-dashoffset:290;animation:f-draw .8s ease forwards}
+.ok-ring path{stroke:#43a047;stroke-width:6;fill:none;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:60;stroke-dashoffset:60;animation:f-draw .5s ease .7s forwards}
+.track{display:inline-flex;align-items:center;gap:10px;background:linear-gradient(135deg,#eef6ff,#e3f1fd);border:2px dashed #1e88e5;border-radius:14px;padding:10px 20px;font-size:1.6rem;font-weight:800;letter-spacing:3px;color:#0b5cab;animation:f-pop .6s var(--f-ease) 1s both}
+.kv{width:100%;border-collapse:separate;border-spacing:0 8px}.kv th{width:36%;color:#6b7b92;font-weight:600;font-size:.85rem;padding:10px 14px;background:#f5f9ff;border-radius:10px 0 0 10px}
+.kv td{padding:10px 14px;background:#f5f9ff;border-radius:0 10px 10px 0;font-weight:600;color:#14213d}
+.steps{display:flex;justify-content:space-between;position:relative;margin:8px 0 26px}
+.steps::before{content:"";position:absolute;left:8%;right:8%;top:19px;height:4px;background:#e3ebf5;border-radius:4px}
+.step{position:relative;text-align:center;flex:1;font-size:.82rem;font-weight:600;color:#9aa8bb}
+.step b{width:40px;height:40px;border-radius:50%;margin:0 auto 6px;display:flex;align-items:center;justify-content:center;background:#e3ebf5;color:#9aa8bb;position:relative;z-index:1;transition:all .3s}
+.step.done{color:#2e7d32}.step.done b{background:linear-gradient(135deg,#43a047,#2e7d32);color:#fff;animation:f-pop .5s var(--f-ease) both}
+.step.bad{color:#c62828}.step.bad b{background:linear-gradient(135deg,#ef5350,#c62828);color:#fff}
+@media(max-width:575px){.card-x .inner{padding:20px 16px}.hero h1{font-size:1.15rem}.track{font-size:1.2rem}}
+@media print{.no-print,.hero::before,.hero::after{display:none!important}.hero{background:#fff;color:#000;padding:10px 0}body{background:#fff}.wrap{margin-top:0}.card-x{box-shadow:none}}
+</style>
+</head>
+<body>
+<div class="hero"><div class="container"><div class="brand">
+  <img src="/assets/images/university_logo.png" alt="UPR">
+  <div><h1>University of Poonch Rawalakot</h1><div class="sub">Affiliated Colleges &mdash; Online Admission</div></div>
+</div></div></div>
+<div class="container wrap">
+<div class="tabs-x no-print">
+  <a class="{% if mode == 'form' or mode == 'done' %}on{% endif %}" href="{% url 'exams:apply' %}"><i class="bi bi-pencil-square me-1"></i>Online Admission</a>
+  <a class="{% if mode == 'status' or mode == 'result' %}on{% endif %}" href="{% url 'exams:apply_status' %}"><i class="bi bi-search me-1"></i>Admission Status</a>
+  <a href="{% url 'accounts:login' %}"><i class="bi bi-box-arrow-in-right me-1"></i>Portal Login</a>
+</div>
+{% if error %}<div class="alert alert-danger" role="alert"><i class="bi bi-exclamation-triangle-fill me-2"></i>{{ error }}</div>{% endif %}
+
+{% if mode == 'form' %}
+<div class="card-x"><div class="pbar"><i id="pfill"></i></div><div class="inner">
+<h2 class="h4 fw-bold mb-1" style="color:#14213d">Admission application</h2>
+<p class="note-x mb-4">Choose an affiliated college and a program it is approved to offer. Documents can also be handed to the college (PDF, JPG or PNG, max 3 MB each). Your application is <b>not</b> confirmed until any application fee is paid at the college.</p>
+<form id="appForm" method="post" enctype="multipart/form-data" autocomplete="off" novalidate>{% csrf_token %}
+ <input type="text" name="website" value="" tabindex="-1" autocomplete="off" style="position:absolute;left:-9999px" aria-hidden="true">
+
+ <div class="sec"><div class="sec-h"><span class="sec-ic"><i class="bi bi-person-vcard"></i></span><div><h3>Personal information</h3><p>As written on your CNIC / B-Form</p></div></div>
+ <div class="row g-3">
+  <div class="col-md-6"><label class="form-label">Full name *</label><div class="input-group"><span class="input-group-text"><i class="bi bi-person"></i></span><input class="form-control" name="name" required maxlength="150" value="{{ values.name }}"></div></div>
+  <div class="col-md-6"><label class="form-label">Father&rsquo;s name *</label><div class="input-group"><span class="input-group-text"><i class="bi bi-person-heart"></i></span><input class="form-control" name="father" required maxlength="150" value="{{ values.father }}"></div></div>
+  <div class="col-md-6"><label class="form-label">CNIC / B-Form (13 digits) *</label><div class="input-group"><span class="input-group-text"><i class="bi bi-credit-card-2-front"></i></span><input class="form-control" name="cnic" required inputmode="numeric" placeholder="82101-1234567-1" value="{{ values.cnic }}"></div></div>
+  <div class="col-md-6"><label class="form-label">Phone *</label><div class="input-group"><span class="input-group-text"><i class="bi bi-telephone"></i></span><input class="form-control" name="phone" required value="{{ values.phone }}"></div></div>
+  <div class="col-md-12"><label class="form-label">Email <span class="text-danger">*</span> <small class="text-muted fw-normal">(used to sign in to the Student Portal)</small></label><div class="input-group"><span class="input-group-text"><i class="bi bi-envelope"></i></span><input class="form-control" type="email" name="email" required value="{{ values.email }}"></div></div>
+ </div></div>
+
+ <div class="sec"><div class="sec-h"><span class="sec-ic"><i class="bi bi-building"></i></span><div><h3>College &amp; program</h3><p>Pick where and what you want to study</p></div></div>
+ <div class="row g-3">
+  <div class="col-md-6"><label class="form-label">College *</label><select class="form-select" name="college" id="college" required><option value="">Select&hellip;</option>
+    {% for c in colleges %}<option value="{{ c.code }}" data-fee="{{ c.fee }}" {% if values.college == c.code %}selected{% endif %}>{{ c.name }}</option>{% endfor %}</select></div>
+  <div class="col-md-6"><label class="form-label">Program *</label><select class="form-select" name="program" id="program" required></select></div>
+  <div class="col-md-12"><label class="form-label">Session *</label><select class="form-select" name="session" required>{% for s in sessions %}<option {% if values.session == s %}selected{% endif %}>{{ s }}</option>{% endfor %}</select></div>
+ </div></div>
+
+ <div class="sec"><div class="sec-h"><span class="sec-ic"><i class="bi bi-mortarboard"></i></span><div><h3>Academic record</h3><p>Qualifying examination marks</p></div></div>
+ <div class="row g-3">
+  <div class="col-md-6"><label class="form-label">Marks obtained *</label><input class="form-control" type="number" min="0" name="obt" required value="{{ values.obt }}"></div>
+  <div class="col-md-6"><label class="form-label">Total marks *</label><input class="form-control" type="number" min="1" name="total" value="{{ values.total|default:'1100' }}"></div>
+ </div></div>
+
+ <div class="sec"><div class="sec-h"><span class="sec-ic"><i class="bi bi-paperclip"></i></span><div><h3>Documents</h3><p>Your photograph is required</p></div></div>
+ <div class="photo-box mb-3">
+  <img id="photoPrev" src="/assets/images/profile_placeholder.png" alt="Photo preview">
+  <div class="flex-grow-1"><label class="form-label">Photograph <span class="text-danger">*</span></label><input class="form-control" type="file" name="doc_photo" id="photo" accept=".jpg,.jpeg,.png,.webp" required><div class="form-text">Clear passport-size photo (JPG, PNG or WebP, max 5 MB). It becomes your student profile picture.</div></div>
+ </div>
+ <div class="row g-3">
+  <div class="col-md-4"><label class="form-label">CNIC / B-Form copy</label><input class="form-control" type="file" name="doc_cnic" accept=".pdf,.jpg,.jpeg,.png"></div>
+  <div class="col-md-4"><label class="form-label">Matric certificate / DMC</label><input class="form-control" type="file" name="doc_matric" accept=".pdf,.jpg,.jpeg,.png"></div>
+  <div class="col-md-4"><label class="form-label">Intermediate certificate</label><input class="form-control" type="file" name="doc_cert" accept=".pdf,.jpg,.jpeg,.png"></div>
+ </div></div>
+
+ <div class="alert alert-info small" id="feeNote" style="display:none"></div>
+ <div class="submit-row"><button class="btn btn-primary btn-submit" type="submit"><i class="bi bi-send me-2"></i>Submit application</button><span class="note-x"><i class="bi bi-shield-check me-1"></i>Your details are kept private.</span></div>
+</form></div></div>
+<script>
+var PROGS={{ programs_json|safe }};
+var col=document.getElementById('college'),prog=document.getElementById('program'),note=document.getElementById('feeNote'),keep="{{ values.program|escapejs }}";
+function fill(){var list=PROGS[col.value]||[];prog.innerHTML='';list.forEach(function(p){var o=document.createElement('option');o.value=p.code;o.textContent=p.name;prog.appendChild(o)});
+ var fee=col.selectedOptions[0]&&parseFloat(col.selectedOptions[0].dataset.fee||0);
+ if(col.value){note.style.display='block';note.textContent=fee>0?('Application fee: PKR '+fee.toLocaleString()+'. Pay it at the college using your challan number; you will get it after submitting.'):'No application fee for this college.'}else note.style.display='none'}
+col.addEventListener('change',fill);fill();if(keep)prog.value=keep;
+var form=document.getElementById('appForm'),pf=document.getElementById('pfill');
+function progress(){var req=form.querySelectorAll('[required]'),n=0;req.forEach(function(e){if(e.value)n++});pf.style.width=(req.length?Math.round(n/req.length*100):0)+'%'}
+form.addEventListener('input',progress);form.addEventListener('change',progress);progress();
+document.getElementById('photo').addEventListener('change',function(){var f=this.files[0],im=document.getElementById('photoPrev');if(f&&f.type.indexOf('image/')===0){im.src=URL.createObjectURL(f);im.classList.remove('set');void im.offsetWidth;im.classList.add('set')}});
+form.addEventListener('submit',function(e){if(!form.checkValidity()){e.preventDefault();form.classList.add('was-validated');var bad=form.querySelector(':invalid');if(bad){bad.scrollIntoView({behavior:'smooth',block:'center'});bad.focus({preventScroll:true})}return}
+ var b=form.querySelector('.btn-submit');b.classList.add('is-loading');b.innerHTML='<span class="f-spinner"></span>Submitting\u2026'});
+</script>
+
+{% elif mode == 'done' %}
+<div class="card-x"><div class="inner text-center">
+<svg class="ok-ring" viewBox="0 0 100 100"><circle cx="50" cy="50" r="46"/><path d="M30 52 L45 66 L71 36"/></svg>
+<h2 class="h4 fw-bold text-success">Application received</h2>
+<p class="note-x">Keep these details. You need the tracking code and your CNIC to check your status.</p>
+<div class="track mb-4" id="trk"><i class="bi bi-hash"></i>{{ app.tracking_code }}</div>
+<table class="kv text-start">
+<tr><th>Applicant</th><td>{{ app.applicant_name }}</td></tr>
+<tr><th>College</th><td>{{ college.name }}</td></tr>
+<tr><th>Program / session</th><td>{{ app.program.name }} &mdash; {{ app.session.name }}</td></tr>
+<tr><th>Merit</th><td>{{ app.merit }}%</td></tr>
+{% if app.fee_amount %}<tr><th>Application fee</th><td>PKR {{ app.fee_amount }} &mdash; <span class="badge text-bg-warning">Unpaid</span></td></tr>
+<tr><th>Challan number</th><td>{{ app.challan_no }}</td></tr>{% endif %}
+</table>
+{% if app.fee_amount %}<p class="note-x">Pay the fee at {{ college.name }} quoting the challan number. Unpaid applications are not considered for the merit list.</p>{% endif %}
+<button class="btn btn-outline-primary no-print mt-3" onclick="window.print()"><i class="bi bi-printer me-2"></i>Print</button>
+</div></div>
+
+{% elif mode == 'status' %}
+<div class="card-x"><div class="inner">
+<h2 class="h4 fw-bold mb-1" style="color:#14213d">Admission status</h2>
+<p class="note-x mb-4">Enter the tracking code you received after applying and your CNIC / B-Form number.</p>
+<form method="post" class="row g-3">{% csrf_token %}
+ <div class="col-md-5"><label class="form-label">Tracking code</label><div class="input-group"><span class="input-group-text"><i class="bi bi-hash"></i></span><input class="form-control" name="tracking" required maxlength="16"></div></div>
+ <div class="col-md-5"><label class="form-label">CNIC / B-Form</label><div class="input-group"><span class="input-group-text"><i class="bi bi-credit-card-2-front"></i></span><input class="form-control" name="cnic" required inputmode="numeric"></div></div>
+ <div class="col-md-2 d-flex align-items-end"><button class="btn btn-primary w-100"><i class="bi bi-search me-1"></i>Check</button></div>
+</form></div></div>
+
+{% elif mode == 'result' %}
+<div class="card-x"><div class="inner">
+<h2 class="h4 fw-bold mb-3" style="color:#14213d">Application {{ app.tracking_code }}</h2>
+<div class="steps">
+ <div class="step done"><b><i class="bi bi-check-lg"></i></b>Applied</div>
+ <div class="step {% if app.status == 'SELECTED' or app.status == 'ADMITTED' %}done{% elif app.status == 'REJECTED' %}bad{% endif %}"><b>{% if app.status == 'REJECTED' %}<i class="bi bi-x-lg"></i>{% else %}<i class="bi bi-award"></i>{% endif %}</b>{% if app.status == 'REJECTED' %}Rejected{% else %}Selected{% endif %}</div>
+ <div class="step {% if app.status == 'ADMITTED' %}done{% endif %}"><b><i class="bi bi-mortarboard"></i></b>Admitted</div>
+</div>
+<table class="kv">
+<tr><th>Applicant</th><td>{{ app.applicant_name }}</td></tr>
+<tr><th>College</th><td>{{ app.college.name }}</td></tr>
+<tr><th>Program / session</th><td>{{ app.program.name }} &mdash; {{ app.session.name }}</td></tr>
+<tr><th>Application fee</th><td>{{ app.get_fee_status_display }}{% if app.fee_amount and app.fee_status == 'UNPAID' %} &mdash; challan {{ app.challan_no }}{% endif %}</td></tr>
+<tr><th>Status</th><td>{{ app.get_status_display }}</td></tr>
+{% if app.status == 'ADMITTED' %}<tr><th>Roll number</th><td>{{ app.student.roll_number }}</td></tr>{% endif %}
+</table>
+{% if app.status == 'SELECTED' %}<div class="alert alert-success mb-0"><i class="bi bi-stars me-2"></i>You have been selected. Contact the college to complete admission.</div>{% endif %}
+</div></div>
+{% endif %}
+</div></body></html>

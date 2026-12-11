@@ -1,0 +1,15 @@
+HOW TO OPEN THE PROJECT (fixes Forbidden / site can't be reached / service unavailable)
+=====================================================================================
+1. Make sure the PostgreSQL service is running (Windows: Services -> postgresql-x64-xx -> Running).
+2. Double-click run_server.bat (or in VS Code terminal:
+       .\.venv-pg\Scripts\Activate.ps1
+       python manage.py runserver 127.0.0.1:8000 )
+3. Open ONLY   http://127.0.0.1:8000/   (or http://localhost:8000/)
+   Never open frontend\index.html, templates\login.html, Live Server (port 5500) or
+   file:// paths - those are raw templates; {% csrf_token %} is never filled in.
+4. Keep the black server window open. If you close it you get "This site can't be reached".
+5. If you still see a CSRF / 403 page once: press Ctrl+Shift+Delete -> clear cookies for
+   localhost, or use an Incognito window, then reload http://127.0.0.1:8000/login/.
+
+Demo logins (after: python manage.py seed_demo) - password Upr@12345
+   controller.upr / pvdc.admin / t01 / PVDC-BSCS-25-001

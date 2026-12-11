@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Degree Preview | UPR Examination &amp; LMS</title>
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+<link href="../../assets/css/style.css" rel="stylesheet">
+<link href="../../assets/css/forms.css" rel="stylesheet">
+<link href="../../assets/css/print.css" rel="stylesheet" media="print">
+</head>
+<body data-root="../../" data-page="doc">
+<div class="doc-toolbar no-print"><strong class="me-auto">Degree Preview (A4)</strong>
+<button class="btn btn-sm btn-primary" onclick="window.print()"><i class="bi bi-printer me-1"></i>Print / Save as PDF</button>
+<button class="btn btn-sm btn-light" onclick="window.close()">Close</button></div>
+<div class="alert alert-info no-print m-3 py-2 small">To download a PDF choose <b>Save as PDF</b> as the destination in the print dialog (paper size A4). Sample data only.</div>
+<div id="docHost" class="p-3"></div>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="../../assets/js/main.js"></script>
+<script src="../../assets/js/data.js"></script>
+<script src="../../assets/js/components.js"></script>
+<script src="../../assets/js/documents.js"></script>
+<script>UPR.docPage('degree')</script>
+</body>
+</html>

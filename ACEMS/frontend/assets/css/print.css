@@ -1,0 +1,25 @@
+/* Print styles - A4 documents (DMC, transcripts, degree, cut lists, slips, award lists, reports). */
+@page{size:A4;margin:12mm}
+@page wide{size:A4 landscape;margin:10mm}
+@media print{
+  .upr-navbar,.upr-sidebar,.upr-footer,.sidebar-backdrop,.no-print,.breadcrumb,.modal,.modal-backdrop,.toast-container,.doc-toolbar{display:none!important}
+  html,body{background:#fff!important}
+  body{padding-top:0!important;font-size:11pt;display:block!important}
+  /* print only the generated document when U.print() is used */
+  body.printing>*:not(#printArea):not(script){display:none!important}
+  body.printing #printArea{display:block!important}
+  .upr-main{margin:0!important;padding:0!important}
+  .card{border:0;box-shadow:none}
+  .doc-wrap{background:#fff;padding:0;max-height:none;overflow:visible}
+  .doc{width:auto;min-height:0;margin:0;border:0;box-shadow:none;padding:0}
+  .doc-wide{width:auto;border:0;padding:0;page:wide}
+  .cl-sec{page-break-after:always;break-after:page}
+  .cl-sec:last-child{page-break-after:auto;break-after:auto}
+  .doc-degree{min-height:0;height:255mm}
+  .doc-t,.doc-kv{page-break-inside:auto}
+  tr,.doc-sign,.doc-photo{page-break-inside:avoid;break-inside:avoid}
+  thead{display:table-header-group}
+  .doc-label{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .doc-photo,.doc-t th,.doc-kv th{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  body[data-page="doc"]{background:#fff}
+}
