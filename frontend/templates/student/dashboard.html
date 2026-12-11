@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Student Dashboard | UPR Examination &amp; LMS</title>
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+<link href="../../assets/css/style.css" rel="stylesheet">
+<link href="../../assets/css/student.css" rel="stylesheet">
+<link href="../../assets/css/print.css" rel="stylesheet" media="print">
+</head>
+<body data-root="../../" data-role="student">
+<div id="app-navbar"></div>
+<aside id="app-sidebar"></aside>
+<main class="upr-main">
+  <nav aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="dashboard.html">Home</a></li><li class="breadcrumb-item active">Dashboard</li></ol></nav>
+  <h1 class="page-title">Dashboard</h1>
+  <p class="page-desc">Your semester information, course registration, result status and announcements.</p>
+
+  {% if messages %}
+    {% for message in messages %}
+      <div class="alert alert-{{ message.tags|default:'info' }} alert-dismissible fade show" role="alert">
+        {{ message }}
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+      </div>
+    {% endfor %}
+  {% endif %}
+
+{% if student %}
+  <div class="row g-3 mb-4">
+    <div class="col-sm-6 col-xl-3">
+      <div class="card p-3 h-100 border-start border-4 border-primary">
+        <div class="text-muted small">Program &amp; College</div>
+        <div class="fw-bold fs-6">{{ student.program.code }}</div>
+        <div class="small text-truncate text-secondary">{{ student.college.name }}</div>
+      </div>
+    </div>
+    <div class="col-sm-6 col-xl-3">
+      <div class="card p-3 h-100 border-start border-4 border-info">
+        <div class="text-muted small">Current Stage</div>
+        <div class="fw-bold fs-6">Semester {{ student.current_semester.number|default:1 }}</div>
+        <div class="small text-secondary">{{ active_session.name }}</div>
+      </div>
+    </div>
+    <div class="col-sm-6 col-xl-3">
+      <div class="card p-3 h-100 border-start border-4 border-success">
+        <div class="text-muted small">Enrolled Courses</div>
+        <div class="fw-bold fs-5">{{ enrollment_count }} Course(s)</div>
+        <div class="small"><a href="{% url 'academics:student_course_list' %}">View courses &rarr;</a></div>
+      </div>
+    </div>
+    <div class="col-sm-6 col-xl-3">
+      <div class="card p-3 h-100 border-start border-4 {% if is_registered %}border-success{% else %}border-warning{% endif %}">
+        <div class="text-muted small">Registration Status</div>
+        <div class="mt-1">
+          {% if is_registered %}
+            <span class="badge text-bg-success"><i class="bi bi-check-circle me-1"></i>Registered</span>
+          {% else %}
+            <span class="badge text-bg-warning"><i class="bi bi-clock me-1"></i>Pending Registration</span>
+          {% endif %}
+        </div>
+        <div class="small mt-1">
+          {% if not is_registered %}
+            <a href="{% url 'academics:student_course_registration' %}" class="fw-semibold text-primary">Register Now &rarr;</a>
+          {% else %}
+            <a href="{% url 'academics:student_course_registration' %}">Review Registration</a>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card mb-3">
+    <div class="card-header"><i class="bi bi-lightning me-2"></i>Quick Access</div>
+    <div class="card-body">
+      <div class="d-flex flex-wrap gap-2">
+        <a href="{% url 'academics:student_course_list' %}" class="btn btn-outline-primary btn-sm"><i class="bi bi-book me-1"></i> My Courses</a>
+        <a href="{% url 'academics:student_course_registration' %}" class="btn btn-outline-primary btn-sm"><i class="bi bi-journal-plus me-1"></i> Course Registration</a>
+      </div>
+    </div>
+  </div>
+{% else %}
+<div id="cards"></div><div id="alerts"></div><div class="card mb-3"><div class="card-header"><i class="bi bi-megaphone"></i>Announcements</div><div class="card-body" id="ann"></div></div><div class="card mb-3 "><div class="card-header"><i class="bi bi-file-earmark-text"></i>My Documents</div><div class="card-body"><div id="docs"></div></div></div><div class="card mb-3 "><div class="card-header"><i class="bi bi-lightning"></i>Quick Access</div><div class="card-body"><div id="quick"></div></div></div>
+{% endif %}
+</main>
+<footer id="app-footer"></footer>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="../../assets/js/main.js"></script>
+<script src="../../assets/js/data.js"></script>
+<script src="../../assets/js/components.js"></script>
+<script src="../../assets/js/documents.js"></script>
+<script src="../../assets/js/pdf.js"></script>
+<script src="../../assets/js/student.js"></script>
+{% if not student %}
+<script>UPR.pages.sDashboard()</script>
+{% endif %}
+</body>
+</html>

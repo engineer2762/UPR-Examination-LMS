@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Student Profile — {{ student.roll_number }} | UPR Examination &amp; LMS</title>
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+<link href="../../assets/css/style.css" rel="stylesheet">
+</head>
+<body data-root="../../" data-role="college_admin">
+<div id="app-navbar"></div>
+<aside id="app-sidebar"></aside>
+
+<main class="upr-main">
+  <nav aria-label="breadcrumb">
+    <ol class="breadcrumb">
+      <li class="breadcrumb-item"><a href="{% url 'accounts:college_admin_dashboard' %}">Home</a></li>
+      <li class="breadcrumb-item"><a href="{% url 'academics:student_list' %}">Students</a></li>
+      <li class="breadcrumb-item active">{{ student.roll_number }}</li>
+    </ol>
+  </nav>
+
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <div>
+      <h1 class="page-title mb-0">{{ student.user.get_full_name|default:student.user.username }}</h1>
+      <p class="text-muted small mb-0">Roll Number: <strong>{{ student.roll_number }}</strong> · Registration: <strong>{{ student.registration_number|default:'—' }}</strong></p>
+    </div>
+    <div class="d-flex gap-2">
+      <a href="{% url 'academics:student_update' student.id %}" class="btn btn-outline-primary btn-sm">
+        <i class="bi bi-pencil me-1"></i> Edit Record
+      </a>
+      <a href="{% url 'academics:student_list' %}" class="btn btn-outline-secondary btn-sm">
+        Back to List
+      </a>
+    </div>
+  </div>
+
+  <div class="row g-3 mb-4">
+    <div class="col-md-6">
+      <div class="card h-100 shadow-sm">
+        <div class="card-header bg-light">
+          <i class="bi bi-person-vcard me-2"></i> Personal Information
+        </div>
+        <div class="card-body">
+          <table class="table table-borderless table-sm mb-0">
+            <tr><th class="w-40 text-muted">Full Name:</th><td>{{ student.user.get_full_name|default:student.user.username }}</td></tr>
+            <tr><th class="text-muted">Father Name:</th><td>{{ student.father_name }}</td></tr>
+            <tr><th class="text-muted">Username:</th><td>{{ student.user.username }}</td></tr>
+            <tr><th class="text-muted">Email:</th><td>{{ student.user.email|default:'—' }}</td></tr>
+            <tr><th class="text-muted">Status:</th><td><span class="badge text-bg-{% if student.status == 'ACTIVE' %}success{% else %}secondary{% endif %}">{{ student.get_status_display }}</span></td></tr>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-md-6">
+      <div class="card h-100 shadow-sm">
+        <div class="card-header bg-light">
+          <i class="bi bi-mortarboard me-2"></i> Academic Information
+        </div>
+        <div class="card-body">
+          <table class="table table-borderless table-sm mb-0">
+            <tr><th class="w-40 text-muted">College:</th><td>{{ student.college.name }} ({{ student.college.code }})</td></tr>
+            <tr><th class="text-muted">Program:</th><td>{{ student.program.name }} ({{ student.program.code }})</td></tr>
+            <tr><th class="text-muted">Discipline:</th><td>{{ student.program.discipline|default:'—' }}</td></tr>
+            <tr><th class="text-muted">Admission Session:</th><td>{{ student.admission_session.name }}</td></tr>
+            <tr><th class="text-muted">Current Stage:</th><td>Semester {{ student.current_semester.number|default:1 }}</td></tr>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card shadow-sm mb-4">
+    <div class="card-header bg-light">
+      <i class="bi bi-book me-2"></i> Enrolled Courses ({{ enrollments.count }})
+    </div>
+    <div class="card-body">
+      {% if enrollments %}
+        <div class="table-responsive">
+          <table class="table table-bordered table-sm align-middle mb-0">
+            <thead class="table-light">
+              <tr>
+                <th>Sr. No.</th>
+                <th>Course Code</th>
+                <th>Course Title</th>
+                <th>Credit Hours</th>
+                <th>Instructor</th>
+                <th>Enrollment Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for en in enrollments %}
+                <tr>
+                  <td>{{ forloop.counter }}</td>
+                  <td><strong>{{ en.course_offering.course.code }}</strong></td>
+                  <td>{{ en.course_offering.course.title }}</td>
+                  <td>{{ en.course_offering.course.credit_hours }}</td>
+                  <td>
+                    {% if en.course_offering.teacher %}
+                      {{ en.course_offering.teacher.get_full_name|default:en.course_offering.teacher.username }}
+                    {% else %}
+                      Unassigned
+                    {% endif %}
+                  </td>
+                  <td><span class="badge text-bg-success">Active</span></td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <p class="text-muted small mb-0">No active course enrollments recorded for this student.</p>
+      {% endif %}
+    </div>
+  </div>
+</main>
+
+<footer id="app-footer"></footer>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="../../assets/js/main.js"></script>
+</body>
+</html>
