@@ -68,6 +68,9 @@ var ANN=[
  {d:'2026-11-18',t:'Sessional marks',x:'Sessional marks become visible in the portal after your course teacher submits them and the college permits them.',i:'pencil-square',c:'info'},
  {d:'2026-11-05',t:'Results and DMC',x:'Results, DMCs and transcripts appear here only after the university releases or issues them.',i:'award',c:'success'}];
 P.sDashboard=function(){var fs=feeSum(),ri=resultInfo(),dm=dmcInfo(),tr=trInfo(),sl=slipInfo(),cs=mine();
+ var hero=U.$('#profileHero');
+ if(hero){hero.innerHTML='<div class="card mb-3"><div class="card-body"><div class="row g-3 align-items-center"><div class="col-lg-6" id="heroPhoto"></div><div class="col-lg-6"><div class="h5 mb-1">Welcome, '+esc(S.name)+'</div><div class="text-muted">Roll No. <b>'+esc(S.roll)+'</b> &middot; '+esc(S.program)+' &middot; Semester '+esc(S.sem)+'</div><div class="small text-muted">'+esc(S.college)+'</div><div id="heroPhotoWarn" class="alert alert-warning py-2 mt-2 mb-0 small"'+(S.photo?' hidden':'')+'><i class="bi bi-exclamation-triangle me-1"></i>No photo on file. Please upload one: it is printed on your roll number slip and transcript.</div></div></div></div></div>';
+  U.photoCard(U.$('#heroPhoto'),{size:96,onChange:function(url){var w=U.$('#heroPhotoWarn');if(w)w.hidden=!!url}})}
  var docsAvail=[dm.ok,tr.ok,sl.ok].filter(Boolean).length;
  U.html('#cards',U.cards([
   {t:'Current Semester',v:'Semester '+S.sem,i:'calendar3',c:'primary'},
@@ -138,7 +141,7 @@ P.sResults=function(){var ri=resultInfo(),box=U.$('#resBox');
   '<div class="card mb-3"><div class="card-header"><i class="bi bi-award"></i>Semester '+S.sem+' Result \u2014 '+esc(S.session)+'</div><div class="card-body"><div class="table-responsive"><table class="table table-bordered align-middle mb-2"><thead><tr><th>Sr.</th><th>Course Code</th><th>Course Title</th><th>Credit Hours</th><th>Total Marks</th><th>Obtained Marks</th><th>Grade</th></tr></thead><tbody>'+
   REC.courses.map(function(c,i){return '<tr><td>'+(i+1)+'</td><td>'+c.code+'</td><td>'+esc(c.title)+'</td><td>'+c.cr+'</td><td>'+(c.total==null?'\u2014':c.total)+'</td><td>'+(c.obt==null?'\u2014':c.obt)+'</td><td>'+c.grade+'</td></tr>'}).join('')+
   '<tr class="fw-bold table-light"><td colspan="3">Total</td><td>'+cr+'</td><td>'+(tt||'\u2014')+'</td><td>'+(tt?ob:'\u2014')+'</td><td></td></tr></tbody></table></div>'+
-  '<p class="mb-0"><b>Result:</b> '+B(RES.notif)+' &nbsp; <b>GPA:</b> '+(m3?'Satisfactory':REC.gpa)+' &nbsp; <b>CGPA:</b> '+(m3?'Satisfactory':REC.cgpa)+'</p></div></div><p class="perm-note">Result released by the University (Controller of Examinations). Sample data only.</p>'};
+  '<p class="mb-0"><b>Result:</b> '+B(RES.notif)+' &nbsp; <b>GPA:</b> '+(m3?'Satisfactory':REC.gpa)+' &nbsp; <b>CGPA:</b> '+(m3?'Satisfactory':REC.cgpa)+(REC.standing?' &nbsp; <b>Academic Standing:</b> '+esc(REC.standing)+(REC.standing==='Good Standing'?'':' <span class="text-muted small">(required CGPA '+REC.requiredCgpa+')</span>'):'')+'</p></div></div><p class="perm-note">Result released by the University (Controller of Examinations). Sample data only.</p>'};
 
 /* ---------- DMC ---------- */
 P.sDMC=function(){var di=dmcInfo(),host=U.$('#dmcBox');
@@ -155,9 +158,50 @@ P.sSlip=function(){var si=slipInfo(),host=U.$('#slipBox');
  bindDocs(host,function(){return {exam:si.exam}})};
 
 /* ---------- Fee Record ---------- */
-function challanHtml(f){return '<div class="doc"><div class="doc-inner"><div class="doc-head"><div class="doc-logo">University<br>Logo</div><div class="doc-uni"><div class="doc-uni-name">University of Poonch Rawalakot</div><div class="doc-sub">Fee Challan (Student Copy)</div></div><div class="doc-logo-sp"></div></div>'+
-  '<div class="doc-title">Fee Challan</div><table class="doc-kv"><tbody>'+[['Challan No.',f.challan],['Status',f.status],['Student Name',S.name],['Father Name',S.father],['Roll Number',S.roll],['Registration No.',S.reg],['College',S.college],['Program',S.program],['Fee Head',f.head],['Semester / Session',f.sem+' / '+f.session],['Amount',pkr(f.amount)],['Due Date',f.due],['Paid Date',f.paid],['Bank',f.bank]].reduce(function(a,p,i,arr){if(i%2===0)a.push('<tr><th>'+p[0]+'</th><td>'+esc(p[1])+'</td>'+(arr[i+1]?'<th>'+arr[i+1][0]+'</th><td>'+esc(arr[i+1][1])+'</td>':'<td colspan="2"></td>')+'</tr>');return a},[]).join('')+'</tbody></table>'+
-  '<div class="doc-note">Use the listed bank details to pay this challan, then submit your payment reference for verification.</div></div></div>'}
+/* CHALLAN-V2 START (university style 4-copy fee challan) */
+var CHALLAN_CFG={bankShort:'HBL',bank:'Habib Bank Limited',accountTitle:'Student Fee',accountNo:'00427992080603',lateFeePercent:5,
+ note:'You can utilize 1 Bill challan number to make the fee payment through any other net banking app, such as UBL, Meezan, ABL, and so on.'};
+var C128='11011001100,11001101100,11001100110,10010011000,10010001100,10001001100,10011001000,10011000100,10001100100,11001001000,11001000100,11000100100,10110011100,10011011100,10011001110,10111001100,10011101100,10011100110,11001110010,11001011100,11001001110,11011100100,11001110100,11101101110,11101001100,11100101100,11100100110,11101100100,11100110100,11100110010,11011011000,11011000110,11000110110,10100011000,10001011000,10001000110,10110001000,10001101000,10001100010,11010001000,11000101000,11000100010,10110111000,10110001110,10001101110,10111011000,10111000110,10001110110,11101110110,11010001110,11000101110,11011101000,11011100010,11011101110,11101011000,11101000110,11100010110,11101101000,11101100010,11100011010,11101111010,11001000010,11110001010,10100110000,10100001100,10010110000,10010000110,10000101100,10000100110,10110010000,10110000100,10011010000,10011000010,10000110100,10000110010,11000010010,11001010000,11110111010,11000010100,10001111010,10100111100,10010111100,10010011110,10111100100,10011110100,10011110010,11110100100,11110010100,11110010010,11011011110,11011110110,11110110110,10101111000,10100011110,10001011110,10111101000,10111100010,11110101000,11110100010,10111011110,10111101110,11101011110,11110101110,11010000100,11010010000,11010011100'.split(',');
+function code128Svg(text,h){var s=String(text||'0').replace(/[^\x20-\x7e]/g,'?'),vals=[104],sum=104,i,bits='';
+ for(i=0;i<s.length;i++){var v=s.charCodeAt(i)-32;vals.push(v);sum+=v*(i+1)}
+ vals.push(sum%103);vals.forEach(function(v){bits+=C128[v]});bits+='1100011101011';
+ var rects='',x=10,run=0;for(i=0;i<=bits.length;i++){if(bits.charAt(i)==='1'){run++}else{if(run){rects+='<rect x="'+(x+i-run)+'" y="0" width="'+run+'" height="'+(h||40)+'"/>';run=0}}}
+ return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+(bits.length+20)+' '+(h||40)+'" preserveAspectRatio="none" class="chl-bar" fill="#000">'+rects+'</svg>'}
+var W1=['','One','Two','Three','Four','Five','Six','Seven','Eight','Nine','Ten','Eleven','Twelve','Thirteen','Fourteen','Fifteen','Sixteen','Seventeen','Eighteen','Nineteen'],
+    W10=['','','Twenty','Thirty','Forty','Fifty','Sixty','Seventy','Eighty','Ninety'],
+    ORD=['','First','Second','Third','Fourth','Fifth','Sixth','Seventh','Eighth','Ninth','Tenth','Eleventh','Twelfth'];
+function words99(n){return n<20?W1[n]:W10[Math.floor(n/10)]+(n%10?'-'+W1[n%10]:'')}
+function words999(n){var h=Math.floor(n/100),r=n%100,o=[];if(h)o.push(W1[h]+' Hundred');if(r)o.push(words99(r));return o.join(' ')}
+function amountWords(n){n=Math.round(Number(n)||0);if(!n)return 'Zero';var parts=[],m=Math.floor(n/1000000),t=Math.floor(n/1000)%1000,r=n%1000;
+ if(m)parts.push(words999(m)+' Million');if(t)parts.push(words999(t)+' Thousand');if(r)parts.push(words999(r));return parts.join(', ')}
+function longDate(iso){var m=/^(\d{4})-(\d{2})-(\d{2})/.exec(iso||'');if(!m)return iso||'\u2014';
+ return ['January','February','March','April','May','June','July','August','September','October','November','December'][+m[2]-1]+' '+(+m[3])+', '+m[1]}
+function challanCopy(f,idx,label){var cfg=CHALLAN_CFG,generic=/^(sample|university designated)/i.test(f.bank||''),bank=(!f.bank||generic)?cfg.bank:f.bank,
+ semNo=(/\d+/.exec(f.sem||'')||[S.sem])[0],semTxt=(ORD[+semNo]||('Semester '+semNo))+(f.session?' <span class="chl-sm">('+esc(f.session)+')</span>':''),
+ total=Number(f.amount)||0,after=total+Math.round(total*cfg.lateFeePercent/100),serial=f.id||f.challan,
+ rows=[['Name:',S.name],['Father\u2019s Name:',S.father],['Program:',S.program],['Session:',S.session],['Semester:',semTxt,1],['Roll No:','<b>'+esc(S.roll)+'</b>',1],['Bank:',bank],['Account Title:',cfg.accountTitle],['Account No:',cfg.accountNo]];
+ return '<div class="chl-copy"><div class="chl-head"><img class="chl-logo" src="'+U.root+'assets/images/university_logo.png" alt=""><div class="chl-uni">UNIVERSITY OF<br>POONCH<br>RAWALAKOT.</div></div>'+
+ code128Svg(f.challan,40)+
+ '<div class="chl-ids"><div>Challan. # '+esc(serial)+'</div><div>Student Id: '+esc(S.roll)+'</div><div>1 Bill Challan #</div><div>'+esc(f.challan)+'</div></div>'+
+ '<div class="chl-note">'+esc(cfg.note)+'</div><div class="chl-label">'+idx+'. '+esc(label)+'</div>'+
+ '<table class="chl-t"><tbody>'+rows.map(function(r){return '<tr><td class="chl-k">'+esc(r[0])+'</td><td>'+(r[2]?r[1]:esc(r[1]))+'</td></tr>'}).join('')+'</tbody></table>'+
+ '<table class="chl-amt"><tr><td class="chl-k">Total Amount:</td><td class="chl-n">'+total+'</td></tr><tr><td colspan="2" class="chl-w">('+esc(amountWords(total))+')</td></tr></table>'+
+ '<table class="chl-amt chl-after"><tr><td class="chl-k">Total amount after due date:</td><td class="chl-n">'+after+'</td></tr></table>'+
+ '<div class="chl-due"><span>Due Date:</span><span>'+esc(longDate(f.due))+'</span></div>'+
+ (f.status==='Paid'?'<div class="chl-paid">PAID '+esc(longDate(f.paid))+'</div>':'')+'</div>'}
+function challanHtml(f){var cfg=CHALLAN_CFG,labels=['For Branch of '+cfg.bankShort,'For Account Office UPR','For Department','For Student'];
+ return '<style>@page chl{size:A4 landscape;margin:7mm}.chl-sheet{page:chl;display:flex;gap:0;font-family:Arial,Helvetica,sans-serif;color:#000;width:100%}'+
+ '.chl-copy{flex:1 1 0;min-width:0;padding:0 2.6mm;border-right:1px dashed #555;font-size:8.4pt;line-height:1.35;position:relative}.chl-copy:last-child{border-right:0}'+
+ '.chl-head{display:flex;align-items:center;gap:2mm;margin-bottom:1.5mm}.chl-logo{width:14mm;height:14mm;object-fit:contain}.chl-uni{font-size:10.5pt;line-height:1.15;text-align:center;flex:1}'+
+ '.chl-bar{display:block;width:100%;height:12mm;margin:0 0 2mm}.chl-ids{text-align:center;font-weight:700;font-size:8.6pt;margin-bottom:2mm;word-break:break-all}'+
+ '.chl-note{font-size:7pt;text-align:center;margin-bottom:3mm}.chl-label{font-weight:700;margin-bottom:1mm}'+
+ '.chl-t{width:100%;border-collapse:collapse;margin-bottom:3mm}.chl-t td{padding:.9mm .6mm;vertical-align:top}.chl-k{font-weight:400;width:34%;white-space:nowrap}.chl-t .chl-k{white-space:normal}'+
+ '.chl-sm{font-size:6.8pt}.chl-amt{width:100%;border-collapse:collapse;border:1px solid #444;margin-bottom:4mm}.chl-amt td{padding:1.4mm 1.2mm;border:1px solid #444}'+
+ '.chl-amt .chl-k{font-weight:700;width:auto}.chl-n{text-align:right;font-weight:700;width:30%}.chl-w{text-align:center;font-size:8pt}.chl-after td{padding:4mm 1.2mm}'+
+ '.chl-due{display:flex;justify-content:space-between;margin-top:6mm}.chl-paid{margin-top:2mm;text-align:center;font-weight:700;border:1px solid #070;color:#070;padding:.6mm}'+
+ '@media print{.chl-sheet{-webkit-print-color-adjust:exact;print-color-adjust:exact}}</style>'+
+ '<div class="chl-sheet">'+labels.map(function(l,i){return challanCopy(f,i+1,l)}).join('')+'</div>'}
+/* CHALLAN-V2 END */
 P.sFees=function(){
  var fs=feeSum(),host=U.$('#feeActions');
  U.html('#cards',U.cards([{t:'Total Charged',v:pkr(fs.total),i:'receipt',c:'primary'},{t:'Paid',v:pkr(fs.paid),i:'check-circle',c:'success'},{t:'Dues',v:pkr(fs.dues),i:'cash-coin',c:fs.dues?'danger':'success'},{t:'Overdue Challans',v:fs.overdue,i:'exclamation-octagon',c:fs.overdue?'danger':'success'}]));
@@ -186,5 +230,6 @@ P.sTranscript=function(){var ti=trInfo(),host=U.$('#trBox'),R=reqs(),T2;
 
 
 /* ---------- Profile (read-only) ---------- */
-P.sProfile=function(){U.html('#profileBox',kvTable([['Student Name',esc(S.name)],['Father Name',esc(S.father)],['Roll Number',esc(S.roll)],['Registration Number',esc(S.reg)],['Email',esc(S.email||'—')],['College',esc(S.college)],['Program',esc(S.program)],['Discipline',esc(S.disc)],['Current Semester','Semester '+S.sem],['Session',esc(S.session)],['Registration Status',B(S.regStatus==='Registered'?'Registered':'Pending')],['Status',B(S.status)]]))};
+P.sProfile=function(){U.html('#profileBox',kvTable([['Student Name',esc(S.name)],['Father Name',esc(S.father)],['Roll Number',esc(S.roll)],['Registration Number',esc(S.reg)],['Email',esc(S.email||'—')],['College',esc(S.college)],['Program',esc(S.program)],['Discipline',esc(S.disc)],['Current Semester','Semester '+S.sem],['Session',esc(S.session)],['Registration Status',B(S.regStatus==='Registered'?'Registered':'Pending')],['Status',B(S.status)]]));
+ var box=U.$('#profileBox');if(box){var h=document.createElement('div');h.className='mb-4 pb-3 border-bottom';box.insertBefore(h,box.firstChild);U.photoCard(h,{size:110})}};
 })();

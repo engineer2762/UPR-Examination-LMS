@@ -8,48 +8,46 @@
   };
   var MENUS={
     super_admin:[
-      {t:'Dashboard',i:'speedometer2',h:'dashboard.html'},
-      {t:'Colleges',i:'building',sub:[['Manage Colleges','colleges.html'],['College Admins','college_admins.html']]},
-      {t:'Cut Lists',i:'list-check',sub:[['Semester-wise','cutlists.html#semester'],['Theory','cutlists.html#theory'],['Practical','cutlists.html#practical']]},
-      {t:'Sessional Marks',i:'pencil-square',sub:[['Marks Entry Status','marks_control.html#status'],['Semester Lock/Unlock','marks_control.html#lock'],['Lock Schedule','marks_control.html#schedule']]},
-      {t:'Results',i:'award',sub:[['Result Status Verification','results.html'],['Result Notifications','notifications.html'],['Award Lists','award_lists.html']]},
-      {t:'Degree Printing',i:'mortarboard',h:'degrees.html'},
-      {t:'Transcripts & DMC',i:'file-earmark-text',sub:[['MPhil Transcripts','transcripts.html#mphil'],['Duplicate Transcript','transcripts.html#duplicate'],['Revised Transcript','transcripts.html#revised'],['Detailed Marks Certificate','dmc.html']]},
-      {t:'Fee Records',i:'cash-coin',sub:[['Fee Submission Records','fees.html'],['Issue / Verify Student Challans','fees.html#student_challans'],['College-wise Fee Schedule','fee_schedule.html'],['Financial Year Reports','fees.html#reports']]},
-      {t:'Penalty Verification',i:'exclamation-triangle',h:'penalties.html'},
-      {t:'Roll Number Slips',i:'card-text',h:'roll_number_slips.html'},
-      {t:'PhD Notifications',i:'bell',h:'phd_notifications.html'},
-      {t:'Administration',i:'gear',sub:[['Programs','administration.html#programs'],['Semesters','administration.html#semesters'],['Academic Sessions','administration.html#sessions']]},
-      {t:'Audit Logs',i:'journal-text',h:'audit_logs.html'}
+      {t:'Dashboard',i:'house-door',sub:[['Dashboard','dashboard.html']],root:1},
+      {t:'Campuses',i:'building',sub:[['Select Affiliated College','campuses.html'],['Manage Colleges','colleges.html'],['Affiliated Programs','administration.html#programs']]},
+      {t:'Students',i:'person',sub:[['ID Cards & Photos','student_cards.html'],['Roll Number Slips','roll_number_slips.html'],['Transcripts','transcripts.html#mphil'],['Detailed Marks Certificate','dmc.html'],['Degree Printing','degrees.html']]},
+      {t:'Admissions',i:'person-plus',sub:[['Admission Applications','admissions.html']]},
+      {t:'Academics',i:'journal-bookmark-fill',sub:[['Faculties','faculties.html'],['Departments','departments.html'],['Department Courses','department_courses.html'],['Programs','administration.html#programs'],['Semesters','administration.html#semesters'],['Academic Sessions','administration.html#sessions'],['Cut Lists','cutlists.html#semester']]},
+      {t:'Accounts',i:'wallet2',sub:[['Fee Entries','fees.html'],['Fee Challans','fees.html#student_challans'],['College Fee Schedule','fee_schedule.html'],['Financial Reports','fees.html#reports'],['Penalty Verification','penalties.html']]},
+      {t:'Employees',i:'person',sub:[['All Employees','employees.html'],['College Admins','college_admins.html']]},
+      {t:'Attendance',i:'check2',sub:[['Attendance Monitoring','attendance_monitoring.html'],['Shortage Report','attendance_shortage.html'],['Corrections','attendance_corrections.html']]},
+      {t:'Custom Fields',i:'columns-gap',h:'custom_fields.html'},
+      {t:'Examination',i:'card-checklist',sub:[['Marks Entry Status','marks_control.html#status'],['Semester Lock / Unlock','marks_control.html#lock'],['Lock Schedule','marks_control.html#schedule'],['Result Verification','results.html'],['Award Lists','award_lists.html'],['Result Notifications','notifications.html'],['PhD Notifications','phd_notifications.html']]},
+      {t:'Notice Board',i:'megaphone',h:'notice_board.html'},
+      {t:'Reports',i:'person',sub:[['Audit Logs','audit_logs.html']]}
     ],
     college_admin:[
-      {t:'Dashboard',i:'speedometer2',h:'dashboard.html'},
-      {t:'Students',i:'people',h:'students.html'},
-      {t:'Teachers',i:'person-badge',sub:[['Manage Teachers','teachers.html'],['Assign Teachers','teachers.html#assign']]},
-      {t:'Courses',i:'book',sub:[['Manage Courses','courses.html'],['Course Assignments','courses.html#assignments']]},
-      {t:'Semesters',i:'calendar3',h:'semesters.html'},
-      {t:'Sessional Marks',i:'pencil-square',sub:[['Marks Entry Status','marks_monitoring.html#status'],['Marks Monitoring','marks_monitoring.html'],['Semester Lock/Unlock','lock_unlock.html']]},
-      {t:'Cut Lists',i:'list-check',sub:[['Semester-wise','cutlists.html#semester'],['Theory','cutlists.html#theory'],['Practical','cutlists.html#practical']]},
-      {t:'Roll Number Slips',i:'card-text',h:'roll_number_slips.html'},
-      {t:'Results',i:'award',sub:[['Result Status','results.html'],['Award Lists','results.html#awardlists']]},
-      {t:'Fee Records',i:'cash-coin',sub:[['College Fee Records','fee_records.html'],['Student Semester Challans','fee_records.html#student_challans'],['Submission Status','fee_records.html#status']]},
-      {t:'Reports',i:'bar-chart',h:'reports.html'},
+      {t:'Dashboard',i:'house-door',sub:[['Dashboard','dashboard.html']],root:1},
+      {t:'Admissions',i:'person-plus',sub:[['Applications & Merit List','admissions.html']]},
+      {t:'Students',i:'person',sub:[['Student List','students.html'],['Import / ID Cards','student_cards.html'],['Roll Number Slips','roll_number_slips.html']]},
+      {t:'Academics',i:'journal-bookmark-fill',sub:[['Department Courses','department_courses.html'],['Semesters','semesters.html'],['Courses (Offer Courses)','courses.html'],['Course Assignments','courses.html#assignments'],['Cut Lists','cutlists.html#semester']]},
+      {t:'Accounts',i:'wallet2',sub:[['Fee Entries','fee_records.html'],['Student Challans','fee_records.html#student_challans'],['Submission Status','fee_records.html#status']]},
+      {t:'Employees',i:'person',sub:[['Teachers','teachers.html'],['Assign Teachers','teachers.html#assign']]},
+      {t:'Attendance',i:'check2',sub:[['Attendance Monitoring','attendance_monitoring.html'],['Shortage Report','attendance_shortage.html'],['Corrections','attendance_corrections.html']]},
+      {t:'Custom Fields',i:'columns-gap',h:'custom_fields.html'},
+      {t:'Examination',i:'card-checklist',sub:[['Marks Entry Status','marks_monitoring.html#status'],['Marks Monitoring','marks_monitoring.html'],['Semester Lock / Unlock','lock_unlock.html'],['Results','results.html'],['Award Lists','results.html#awardlists']]},
+      {t:'Notice Board',i:'megaphone',h:'notice_board.html'},
+      {t:'Reports',i:'person',h:'reports.html'}
     ],
     teacher:[
-      {t:'Dashboard',i:'speedometer2',h:'dashboard.html'},
-      {t:'My Courses',i:'book',h:'courses.html'},
-      {t:'Marks',i:'pencil-square',sub:[['Sessional Marks Entry','marks_entry.html'],['Marks Submission','marks_entry.html#submission'],['Marks Status','marks_status.html']]},
+      {t:'Dashboard',i:'house-door',sub:[['Dashboard','dashboard.html']],root:1},
+      {t:'Academics',i:'journal-bookmark-fill',sub:[['My Courses','courses.html'],['My Students','students.html']]},
+      {t:'Attendance',i:'check2',sub:[['Take Attendance','attendance.html'],['Attendance Records','attendance_records.html'],['Shortage Report','attendance_shortage.html'],['My Corrections','attendance_corrections.html']]},
+      {t:'Examination',i:'card-checklist',sub:[['Sessional Marks Entry','marks_entry.html'],['Marks Submission','marks_entry.html#submission'],['Marks Status','marks_status.html']]},
+      {t:'Notice Board',i:'megaphone',h:'notice_board.html'}
     ],
     student:[
-      {t:'Dashboard',i:'speedometer2',h:'dashboard.html'},
-      {t:'My Courses',i:'book',h:'courses.html'},
-      {t:'Course Registration',i:'journal-plus',h:'registration.html'},
-      {t:'Marks',i:'pencil-square',h:'marks.html'},
-      {t:'Results',i:'award',h:'results.html'},
-      {t:'DMC',i:'file-earmark-text',h:'dmc.html'},
-      {t:'Roll Number Slip',i:'card-text',h:'roll_number_slip.html'},
-      {t:'Fee Record',i:'cash-coin',h:'fee_record.html'},
-      {t:'Transcript',i:'file-earmark-ruled',h:'transcript.html'},
+      {t:'Dashboard',i:'house-door',sub:[['Dashboard','dashboard.html']],root:1},
+      {t:'Academics',i:'journal-bookmark-fill',sub:[['My Courses','courses.html'],['Course Registration','registration.html'],['Marks','marks.html']]},
+      {t:'Attendance',i:'check2',sub:[['Attendance History','attendance.html'],['Attendance Summary','attendance_summary.html']]},
+      {t:'Examination',i:'card-checklist',sub:[['Results','results.html'],['DMC','dmc.html'],['Roll Number Slip','roll_number_slip.html'],['Transcript','transcript.html']]},
+      {t:'Accounts',i:'wallet2',sub:[['Fee Record','fee_record.html']]},
+      {t:'Notice Board',i:'megaphone',h:'notice_board.html'}
     ]
   };
   var BADGES={Active:'success',Inactive:'secondary',Closed:'secondary',Upcoming:'info',Pending:'warning',Draft:'secondary',Submitted:'success',Locked:'danger',Unlocked:'success',
@@ -57,7 +55,7 @@
     Printed:'primary',Issued:'success',Verified:'success',Unverified:'warning',Mismatch:'danger',
     Overdue:'danger',Compiled:'success','In Progress':'warning',Available:'success','Not Available':'secondary',Imposed:'danger',Paid:'success',Waived:'info',
     Compliant:'success','Non-compliant':'danger',Provisional:'warning','Not Notified':'secondary','Final Notified':'success',Eligible:'success','Not Eligible':'danger',
-    Registered:'success',Original:'secondary',Duplicate:'warning',Revised:'info',Updated:'info',Success:'success',Warning:'warning',Scheduled:'info',Unpaid:'warning','Not Issued':'secondary','Not Released':'secondary','Not Published':'secondary',Published:'success',Released:'success',Requested:'info',Short:'danger',Satisfactory:'success'};
+    Registered:'success',Original:'secondary',Duplicate:'warning',Revised:'info',Updated:'info',Success:'success',Warning:'warning',Scheduled:'info',Unpaid:'warning','Not Issued':'secondary','Not Released':'secondary','Not Published':'secondary',Published:'success',Released:'success',Requested:'info',Short:'danger',Satisfactory:'success',Applied:'info',Approved:'success',Short:'danger',Recorded:'success','Not Started':'secondary',Present:'success',Absent:'danger',Leave:'warning',Selected:'primary',Rejected:'danger',Admitted:'success'};
 
   var root=document.body.dataset.root||'./';
   var page=['login','doc'].indexOf(document.body.dataset.page)>-1;
@@ -75,15 +73,15 @@
       return null},
     login:function(){location.href='/login/'},
     logout:function(){
-      if(LIVE){var x=new XMLHttpRequest();x.open('POST','/logout/',false);x.setRequestHeader('X-CSRFToken',cookie('csrftoken'));x.setRequestHeader('X-Requested-With','XMLHttpRequest');try{x.send()}catch(e){}location.href='/login/';return}
+      if(LIVE){var x=new XMLHttpRequest();x.open('POST','/logout/',false);x.setRequestHeader('X-CSRFToken',(cookie('upr_csrftoken')||cookie('csrftoken')));x.setRequestHeader('X-Requested-With','XMLHttpRequest');try{x.send()}catch(e){}location.href='/login/';return}
       location.href='/login/'},
-    csrf:function(){return cookie('csrftoken')},
-    post:function(url,payload){var x=new XMLHttpRequest();x.open('POST',url,false);x.setRequestHeader('Content-Type','application/json');x.setRequestHeader('X-CSRFToken',cookie('csrftoken'));x.setRequestHeader('X-Requested-With','XMLHttpRequest');
+    csrf:function(){return (cookie('upr_csrftoken')||cookie('csrftoken'))},
+    post:function(url,payload){var x=new XMLHttpRequest();x.open('POST',url,false);x.setRequestHeader('Content-Type','application/json');x.setRequestHeader('X-CSRFToken',(cookie('upr_csrftoken')||cookie('csrftoken')));x.setRequestHeader('X-Requested-With','XMLHttpRequest');
       try{x.send(JSON.stringify(payload||{}))}catch(e){return {status:0,data:{ok:false,error:'Network error.'}}}var r={};try{r=JSON.parse(x.responseText)}catch(e){}return {status:x.status,data:r}},
     /* Send a write action to the backend. On success the page reloads so every table shows the saved data. */
     act:function(name,payload,okMsg,noReload){
       var x=new XMLHttpRequest();x.open('POST','/api/action/',false);
-      x.setRequestHeader('Content-Type','application/json');x.setRequestHeader('X-CSRFToken',cookie('csrftoken'));x.setRequestHeader('X-Requested-With','XMLHttpRequest');
+      x.setRequestHeader('Content-Type','application/json');x.setRequestHeader('X-CSRFToken',(cookie('upr_csrftoken')||cookie('csrftoken')));x.setRequestHeader('X-Requested-With','XMLHttpRequest');
       try{x.send(JSON.stringify(Object.assign({action:name},payload||{})))}catch(e){UPR.toast('Network error: could not reach the server.','danger');return false}
       var r={};try{r=JSON.parse(x.responseText)}catch(e){}
       if(x.status===401){location.href='/login/';return false}
@@ -105,11 +103,53 @@
     new bootstrap.Modal(document.getElementById(id)).show()};
   function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
 
+  /* ---- profile photo helpers: avatar markup, upload / remove, live refresh of every copy on the page ---- */
+  UPR.initials=function(n){var p=String(n||'').trim().split(/\s+/).filter(Boolean);return ((p[0]||'?').charAt(0)+(p.length>1?p[p.length-1].charAt(0):'')).toUpperCase()};
+  UPR.avatar=function(url,name,size){size=size||32;
+    return '<span class="upr-av" style="width:'+size+'px;height:'+size+'px;font-size:'+Math.round(size*0.4)+'px" title="'+esc(name||'')+'"><b>'+esc(UPR.initials(name))+'</b>'+(url?'<img src="'+esc(url)+'" alt="" loading="lazy" onerror="this.remove()">':'')+'</span>'};
+  UPR.setMyPhoto=function(url){
+    if(SESSION)SESSION.photo=url||'';
+    var av=document.querySelector('.upr-navbar .avatar');if(av)av.innerHTML=url?'<img src="'+esc(url)+'" alt="">':'<i class="bi bi-person-fill"></i>';
+    document.querySelectorAll('[data-my-photo]').forEach(function(el){el.innerHTML=UPR.avatar(url,SESSION&&SESSION.name,+el.getAttribute('data-my-photo')||96)});
+    if(SESSION&&SESSION.folder==='student'&&window.DATA&&window.DATA.students&&window.DATA.students[0])window.DATA.students[0].photo=url||''};
+  UPR.sendPhoto=function(fd,done){var x=new XMLHttpRequest();x.open('POST','/api/profile/photo/');
+    x.setRequestHeader('X-CSRFToken',(cookie('upr_csrftoken')||cookie('csrftoken')));x.setRequestHeader('X-Requested-With','XMLHttpRequest');
+    x.onload=function(){var r={};try{r=JSON.parse(x.responseText)}catch(e){}if(x.status===401){location.href='/login/';return}done(x.status>=200&&x.status<300&&!!r.ok,r)};
+    x.onerror=function(){done(false,{error:'Could not reach the server. Please try again.'})};x.send(fd)};
+  UPR.photoCard=function(host,o){o=o||{};var has=!!(SESSION&&SESSION.photo);
+    host.innerHTML='<div class="d-flex align-items-center gap-3 flex-wrap"><div data-my-photo="'+(o.size||96)+'"></div><div class="flex-grow-1" style="min-width:220px">'+
+      '<div class="fw-semibold">'+esc(o.title||'My photo')+'</div>'+
+      '<div class="small text-muted mb-2">'+esc(o.hint||'Use a clear, front-facing photo with a plain background (JPEG, PNG or WebP, up to 5 MB). It is printed on your roll number slip and transcript.')+'</div>'+
+      '<input type="file" class="d-none" accept="image/jpeg,image/png,image/webp">'+
+      '<button type="button" class="btn btn-sm btn-primary me-2" data-pick><i class="bi bi-camera me-1"></i><span>'+(has?'Change photo':'Upload photo')+'</span></button>'+
+      '<button type="button" class="btn btn-sm btn-outline-danger" data-drop'+(has?'':' hidden')+'><i class="bi bi-trash me-1"></i>Remove</button>'+
+      '<div class="small mt-2" data-msg></div></div></div>';
+    var inp=host.querySelector('input[type=file]'),pick=host.querySelector('[data-pick]'),drop=host.querySelector('[data-drop]'),msg=host.querySelector('[data-msg]');
+    function say(t,cls){msg.className='small mt-2 '+cls;msg.textContent=t}
+    function busy(b){pick.disabled=b;drop.disabled=b}
+    function refresh(url){UPR.setMyPhoto(url);pick.querySelector('span').textContent=url?'Change photo':'Upload photo';drop.hidden=!url;if(o.onChange)o.onChange(url)}
+    UPR.setMyPhoto(SESSION&&SESSION.photo||'');
+    pick.onclick=function(){inp.click()};
+    inp.onchange=function(){var f=inp.files&&inp.files[0];inp.value='';if(!f)return;
+      if(!/^image\/(jpeg|png|webp)$/.test(f.type)){say('Choose a JPEG, PNG or WebP image.','text-danger');return}
+      if(f.size>5*1024*1024){say('The photo must be 5 MB or smaller.','text-danger');return}
+      var fd=new FormData();fd.append('photo',f);busy(true);say('Uploading...','text-muted');
+      UPR.sendPhoto(fd,function(ok,r){busy(false);if(!ok){say(r.error||'The photo could not be saved.','text-danger');return}say(r.message||'Photo updated.','text-success');refresh(r.photo)})};
+    drop.onclick=function(){UPR.confirm({title:'Remove photo',message:'Remove your profile photo? Your roll number slip and transcript will show an empty photo box until you upload a new one.',type:'danger',yes:'Remove'},function(){
+      var fd=new FormData();fd.append('remove','1');busy(true);
+      UPR.sendPhoto(fd,function(ok,r){busy(false);if(!ok){say(r.error||'The photo could not be removed.','text-danger');return}say('Photo removed.','text-success');refresh('')})})}};
+
+  /* University admin works inside one affiliated college at a time; the choice lives in the Django session (server-side). */
+  UPR.getCampus=function(){return (window.DATA&&window.DATA.campus)||null};
+  UPR.campusLabel=function(u){var c=UPR.getCampus();
+    if(u.role==='super_admin')return c?c.name:'All Affiliated Colleges';
+    if(u.role==='college_admin'||u.role==='teacher')return u.college||'Affiliated College';
+    return 'Affiliated College Examination & LMS'};
   function buildNavbar(u){
     document.getElementById('app-navbar').innerHTML=
     '<nav class="upr-navbar"><button class="toggle-btn" id="sidebarToggle" aria-label="Toggle menu"><i class="bi bi-list"></i></button>'+
     '<div class="logo-ph" title="University logo placeholder"><img src="'+root+'assets/images/university_logo.png" alt="Logo"></div>'+
-    '<div><div class="brand-title">University of Poonch Rawalakot</div><div class="brand-sub">Examination &amp; LMS Management</div></div>'+
+    '<div><div class="brand-title">University of Poonch Rawalakot</div><div class="brand-sub" id="campusName">'+esc(UPR.campusLabel(u))+'</div></div>'+
     '<div class="dropdown ms-auto"><a href="#" class="user-box dropdown-toggle" data-bs-toggle="dropdown">'+
     '<span class="avatar"><i class="bi bi-person-fill"></i></span><span class="user-name-box"><div class="user-name">'+esc(u.name)+'</div><span class="role-badge">'+ROLES[u.role].label+(ROLES[u.role].sub?' · '+ROLES[u.role].sub:'')+'</span></span></a>'+
     '<ul class="dropdown-menu dropdown-menu-end"><li><span class="dropdown-item-text small text-muted">'+ROLES[u.role].label+'</span></li>'+

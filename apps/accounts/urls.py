@@ -16,6 +16,7 @@ from apps.accounts.views import (
     student_dashboard,
     profile_page,
     api_profile,
+    api_profile_photo,
 )
 
 app_name = 'accounts'
@@ -44,6 +45,7 @@ urlpatterns = [
     path('portal-redirect/', RoleRedirectView.as_view(), name='portal_redirect'),
     path('profile/', profile_page, name='profile'),
     path('api/profile/', api_profile, name='api_profile'),
+    path('api/profile/photo/', api_profile_photo, name='api_profile_photo'),
 
     # Protected Portals
     path('portal/super-admin/dashboard/', university_admin_dashboard, name='super_admin_dashboard'),

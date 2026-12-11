@@ -34,14 +34,30 @@ DEBUG = os.environ.get('DJANGO_DEBUG', 'True').lower() in ('true', '1', 'yes')
 
 ALLOWED_HOSTS = [
     host.strip()
-    for host in os.environ.get('DJANGO_ALLOWED_HOSTS', 'localhost,127.0.0.1').split(',')
+    for host in os.environ.get(
+        'DJANGO_ALLOWED_HOSTS', 'localhost,127.0.0.1,[::1],::1,0.0.0.0'
+    ).split(',')
     if host.strip()
 ]
-CSRF_TRUSTED_ORIGINS = [
+# Local development origins are always trusted so the login form works no matter
+# whether the site is opened as localhost or 127.0.0.1, on port 8000/8001/8765.
+_LOCAL_ORIGINS = [
+    f'http://{host}:{port}'
+    for host in ('localhost', '127.0.0.1')
+    for port in (8000, 8001, 8080, 8765)
+]
+CSRF_TRUSTED_ORIGINS = _LOCAL_ORIGINS + [
     origin.strip()
     for origin in os.environ.get('CSRF_TRUSTED_ORIGINS', '').split(',')
     if origin.strip()
 ]
+
+# Cookies are shared by every site on "localhost" regardless of port, so another
+# Django project running on your PC overwrites a cookie called "csrftoken" and
+# causes "CSRF token from POST incorrect". Project-specific names avoid that.
+CSRF_COOKIE_NAME = 'upr_csrftoken'
+SESSION_COOKIE_NAME = 'upr_sessionid'
+CSRF_FAILURE_VIEW = 'apps.accounts.views.csrf_failure'
 
 # Application definition
 DJANGO_APPS = [
@@ -69,6 +85,7 @@ INSTALLED_APPS = DJANGO_APPS + THIRD_PARTY_APPS + LOCAL_APPS
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
+    'django.middleware.gzip.GZipMiddleware',
     'corsheaders.middleware.CorsMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
@@ -131,11 +148,15 @@ else:
             'PASSWORD': DB_PASSWORD,
             'HOST': DB_HOST,
             'PORT': DB_PORT,
-            'CONN_MAX_AGE': 60,
+            # Persistent connections go stale when PostgreSQL restarts or the PC
+            # sleeps (-> 500 errors), so they are off in development and
+            # health-checked otherwise.
+            'CONN_MAX_AGE': 0 if DEBUG else 60,
+            'CONN_HEALTH_CHECKS': True,
             'OPTIONS': {
-    'connect_timeout': 5,
-    'sslmode': os.environ.get('DB_SSLMODE', 'prefer'),
-},
+                'connect_timeout': 5,
+                'sslmode': os.environ.get('DB_SSLMODE', 'prefer'),
+            },
         }
     }
 
@@ -187,6 +208,13 @@ STATIC_ROOT = BASE_DIR / 'staticfiles'
 # Media uploads (Student photos, Challan receipts, Documents)
 MEDIA_URL = '/media/'
 MEDIA_ROOT = BASE_DIR / 'media'
+# Admission documents / notice attachments: NOT under MEDIA_ROOT, never served directly.
+PRIVATE_MEDIA_ROOT = BASE_DIR / 'private_media'
+# Roll-number-slip rule: below this attendance % (after enough lectures) a student is not eligible. 0 disables.
+ATTENDANCE_MIN_PERCENT = int(os.environ.get('ATTENDANCE_MIN_PERCENT', '75'))
+ATTENDANCE_MIN_LECTURES = int(os.environ.get('ATTENDANCE_MIN_LECTURES', '8'))
+# Public application form: max submissions per IP per hour.
+APPLY_RATE_LIMIT = int(os.environ.get('APPLY_RATE_LIMIT', '10'))
 
 # Default primary key field type
 # https://docs.djangoproject.com/en/stable/ref/settings/#default-auto-field

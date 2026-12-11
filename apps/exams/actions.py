@@ -6,11 +6,14 @@ from decimal import Decimal, InvalidOperation
 
 from django.contrib.auth import get_user_model
 from django.db import transaction
+from decimal import Decimal, InvalidOperation
+from apps.exams import student_admin as SAD
+from django.db.models import Q as models_Q
 from django.utils import timezone
 
 from apps.academics.models import (
-    AcademicSession, College, CollegeProgram, Course, CourseOffering, Program, Semester,
-    StudentEnrollment, StudentProfile,
+    AcademicSession, AdmissionApplication, ApplicationDocument, AttendanceCorrection, AttendanceEntry, NoticeAttachment, NoticeRead, AttendanceSession, CustomField, College, CollegeProgram, Course, CourseOffering, Department, Faculty,
+    Notice, Program, Semester, StudentEnrollment, StudentProfile,
 )
 from apps.exams import services as S
 from apps.exams.models import (
@@ -45,7 +48,7 @@ def dispatch(user, name, payload, request=None):
     if user.role not in roles:
         raise ActionError('Access denied: your role cannot perform this action.', 403)
     with transaction.atomic():
-        if name == 'profile_email':
+        if name in ('profile_email', 'campus_select'):
             return fn(user, payload, request=request)
         return fn(user, payload)
 
@@ -123,6 +126,16 @@ def college_save(user, p):
     old_code = c.code
     c.code, c.name, c.location = code, p['name'].strip(), p['loc'].strip()
     c.contact_number, c.address = p.get('contact', ''), p.get('address', '')
+    gender = {'Boys': 'BOYS', 'Girls': 'GIRLS', 'Co-Education': 'COED'}.get(p.get('gender'), c.gender_type or 'COED')
+    c.gender_type = gender
+    try:
+        c.application_fee = Decimal(str(p.get('fee') or 0))
+        if c.application_fee < 0 or c.application_fee > 1000000:
+            raise InvalidOperation
+    except InvalidOperation:
+        raise ActionError('Application fee must be a number between 0 and 1,000,000.')
+    c.affiliation_number = (p.get('affNo') or '').strip()
+    c.affiliation_date = pdate(p['affDate'], 'Affiliation date') if p.get('affDate') else None
     c.save()
     if old_code and old_code != code:
         User.objects.filter(college_code=old_code).update(college_code=code)
@@ -210,6 +223,8 @@ def program_save(user, p):
         raise ActionError(f'Program code {code} already exists.')
     prog.code, prog.name, prog.degree_type = code, p['name'].strip(), dt
     prog.duration_years, prog.discipline = years, p['disc'].strip()
+    if 'dept' in p:
+        prog.department = get(Department, code=p['dept']) if p['dept'] else None
     prog.save()
     for n in range(1, prog.total_semesters + 1):
         Semester.objects.get_or_create(program=prog, number=n, defaults={'title': f'Semester {n}'})
@@ -255,6 +270,8 @@ def teacher_save(user, p):
         raise ActionError('That teacher ID / username is already taken.')
     u.username, u.first_name, u.last_name = p['id'].strip(), first, last
     u.email, u.department = p['email'].strip(), p['dept'].strip()
+    u.designation = (p.get('desig') or '').strip()
+    u.joining_date = pdate(p['joined'], 'Joining date') if p.get('joined') else None
     if p.get('status'):
         u.is_active = p['status'] == 'Active'
     u.save()
@@ -1062,3 +1079,409 @@ def profile_email(user, p, request=None):
         user.save(update_fields=['email', 'email_verified'])
     S.audit(user, 'Updated own email', 'Profile', user.username)
     return {'message': 'Email updated. Gmail address format was checked; the specific inbox was not verified.'}
+
+
+# ---- Campus / college selection (university admin works inside ONE affiliated college) ----------
+@action('campus_select', (SA,))
+def campus_select(user, p, request=None):
+    code = str(p.get('code') or '').strip().upper()
+    if code:
+        c = get(College, code=code)
+        request.session['upr_campus'] = c.code
+        return {'message': f'Working college: {c.name}.'}
+    request.session.pop('upr_campus', None)
+    return {'message': 'Showing all affiliated colleges.'}
+
+
+# ---- Faculties & departments (Faculty -> Department -> Program) --------------------------------
+@action('faculty_save', (SA,))
+def faculty_save(user, p):
+    req(p, 'name', 'code')
+    code = p['code'].strip().upper()
+    f = get(Faculty, pk=p['pk']) if p.get('pk') else Faculty()
+    if Faculty.objects.filter(code__iexact=code).exclude(pk=f.pk).exists():
+        raise ActionError(f'A faculty with code {code} already exists.')
+    f.code, f.name = code, p['name'].strip()
+    f.save()
+    S.audit(user, 'Saved faculty', 'Administration', code)
+    return {'message': 'Faculty saved.'}
+
+
+@action('faculty_toggle', (SA,))
+def faculty_toggle(user, p):
+    f = get(Faculty, pk=p['pk'])
+    f.is_active = not f.is_active
+    f.save()
+    S.audit(user, f'{"Activated" if f.is_active else "Deactivated"} faculty', 'Administration', f.code)
+    return {'message': 'Faculty status updated.'}
+
+
+@action('department_save', (SA,))
+def department_save(user, p):
+    req(p, 'name', 'code', 'faculty')
+    code = p['code'].strip().upper()
+    d = get(Department, pk=p['pk']) if p.get('pk') else Department()
+    if Department.objects.filter(code__iexact=code).exclude(pk=d.pk).exists():
+        raise ActionError(f'A department with code {code} already exists.')
+    d.faculty = get(Faculty, code=p['faculty'])
+    d.code, d.name = code, p['name'].strip()
+    d.head_name, d.head_designation = (p.get('head') or '').strip()[:150], (p.get('headDesig') or '').strip()[:100]
+    d.save()
+    S.audit(user, 'Saved department', 'Administration', code)
+    return {'message': 'Department saved.'}
+
+
+@action('department_toggle', (SA,))
+def department_toggle(user, p):
+    d = get(Department, pk=p['pk'])
+    d.is_active = not d.is_active
+    d.save()
+    S.audit(user, f'{"Activated" if d.is_active else "Deactivated"} department', 'Administration', d.code)
+    return {'message': 'Department status updated.'}
+
+
+# ---- Admissions (college admin; only for programs the college is affiliated to offer) ----------
+def _own_application(user, pk):
+    a = get(AdmissionApplication.objects.select_related('college', 'program', 'session'), pk=pk)
+    own_college(user, a.college.code)
+    return a
+
+
+@action('admission_save', (CA,))
+def admission_save(user, p):
+    req(p, 'name', 'progId', 'session')
+    college = get(College, code=user.college_code)
+    prog = get(Program, code=p['progId'])
+    if not CollegeProgram.objects.filter(college=college, program=prog, is_active=True).exists():
+        raise ActionError(f'{college.name} is not affiliated to offer {prog.name}.')
+    sess = get(AcademicSession, name=p['session'])
+    try:
+        obt, tot = int(p.get('obt') or 0), int(p.get('total') or 1100)
+    except ValueError:
+        raise ActionError('Marks must be numbers.')
+    if tot <= 0 or obt < 0 or obt > tot:
+        raise ActionError('Obtained marks must be between 0 and the total marks.')
+    if p.get('id'):
+        a = _own_application(user, p['id'])
+        if a.status == AdmissionApplication.Status.ADMITTED:
+            raise ActionError('An admitted applicant can no longer be edited.')
+    else:
+        a = AdmissionApplication(college=college, fee_amount=college.application_fee,
+                                 fee_status='PAID' if not college.application_fee else 'UNPAID')
+        if not college.application_fee:
+            a.fee_paid_on = date.today()
+    a.program, a.session = prog, sess
+    a.applicant_name, a.father_name = p['name'].strip(), (p.get('father') or '').strip()
+    a.cnic, a.email, a.phone = (p.get('cnic') or '').strip(), (p.get('email') or '').strip(), (p.get('phone') or '').strip()
+    a.marks_obtained, a.marks_total = obt, tot
+    a.save()
+    S.audit(user, 'Saved admission application', 'Admissions', a.applicant_name)
+    return {'message': 'Application saved.'}
+
+
+@action('admission_decide', (CA,))
+def admission_decide(user, p):
+    a = _own_application(user, p['id'])
+    if a.status == AdmissionApplication.Status.ADMITTED:
+        raise ActionError('This applicant has already been admitted.')
+    new = {'Selected': 'SELECTED', 'Rejected': 'REJECTED', 'Applied': 'APPLIED'}.get(p.get('decision'))
+    if not new:
+        raise ActionError('Decision must be Selected, Rejected or Applied.')
+    if new == 'SELECTED' and a.fee_status != 'PAID':
+        raise ActionError('The application fee is not paid yet. Mark it paid before selecting this applicant.')
+    if new == 'SELECTED' and a.status != 'SELECTED':
+        cp = CollegeProgram.objects.filter(college=a.college, program=a.program).first()
+        if cp and cp.seats:
+            taken = AdmissionApplication.objects.filter(college=a.college, program=a.program, session=a.session,
+                                                        status__in=['SELECTED', 'ADMITTED']).count()
+            if taken >= cp.seats:
+                raise ActionError(f'All {cp.seats} approved seats of {a.program.name} are already filled.')
+    a.status, a.remarks = new, (p.get('remarks') or '')[:255]
+    a.save()
+    S.audit(user, f'Admission {new.lower()}', 'Admissions', a.applicant_name)
+    return {'message': f'Applicant marked {new.title()}.'}
+
+
+@action('admission_merit', (CA,))
+def admission_merit(user, p):
+    """Select the top N applied candidates (by merit) for one affiliated program and session."""
+    req(p, 'progId', 'session')
+    cp = CollegeProgram.objects.filter(college__code=user.college_code, program__code=p['progId']).first()
+    try:
+        seats = int(p.get('seats') or (cp.seats if cp else 0) or 0)
+    except ValueError:
+        raise ActionError('Seats must be a number.')
+    if seats < 1:
+        raise ActionError('No seats are set for this program. Enter the number of seats here, or save the approved seats first (Approved Seats).')
+    qs = AdmissionApplication.objects.filter(college__code=user.college_code, program__code=p['progId'],
+                                             session__name=p['session'])
+    already = qs.filter(status__in=['SELECTED', 'ADMITTED']).count()
+    free = max(seats - already, 0)
+    pool = sorted(qs.filter(status='APPLIED', fee_status='PAID'), key=lambda a: (-a.merit, a.created_at))
+    for a in pool[:free]:
+        a.status = AdmissionApplication.Status.SELECTED
+        a.save(update_fields=['status', 'updated_at'])
+    S.audit(user, f'Merit list generated ({len(pool[:free])} selected)', 'Admissions', p['progId'])
+    return {'message': f'{len(pool[:free])} applicant(s) selected on merit ({already} seat(s) already filled).'}
+
+
+@action('admission_admit', (CA,))
+def admission_admit(user, p):
+    a = _own_application(user, p['id'])
+    if a.status != AdmissionApplication.Status.SELECTED:
+        raise ActionError('Only selected applicants can be admitted.')
+    college = a.college
+    if not CollegeProgram.objects.filter(college=college, program=a.program, is_active=True).exists():
+        raise ActionError(f'{college.name} is no longer affiliated to offer {a.program.name}.')
+    try:
+        prof, password = SAD.create_student(college, a.program, a.session, a.applicant_name, a.father_name,
+                                            a.email, p.get('roll') or '', 1)
+    except SAD.StudentCreateError as e:
+        raise ActionError(str(e))
+    a.status, a.student = AdmissionApplication.Status.ADMITTED, prof
+    a.save()
+    roll = prof.roll_number
+    SAD.attach_application_photo(prof, a)
+    emailed = SAD.email_credentials(prof, password)
+    S.audit(user, 'Admitted applicant as student', 'Admissions', roll)
+    return {'message': f'{a.applicant_name} admitted.' + (' Login details were emailed.' if emailed else ' No email was sent: give the login details to the student.'),
+            'roll': roll, 'password': password, 'emailed': emailed, 'name': a.applicant_name, 'email': prof.user.email}
+
+
+# ---- Notice board --------------------------------------------------------------------------------
+@action('notice_save', (SA, CA))
+def notice_save(user, p):
+    req(p, 'title', 'body')
+    aud = {'Everyone': 'ALL', 'College admins & teachers': 'STAFF', 'Students': 'STUDENTS'}.get(p.get('audience'), 'ALL')
+    if user.role == CA:
+        college = get(College, code=user.college_code)
+    else:
+        college = get(College, code=p['college']) if p.get('college') else None
+    if p.get('id'):
+        n = get(Notice, pk=p['id'])
+        if user.role == CA and n.college_id != college.id:
+            raise ActionError('You can only edit your own college notices.', 403)
+    else:
+        n = Notice(posted_by=user)
+    n.college, n.title, n.body, n.audience = college, p['title'].strip(), p['body'].strip(), aud
+    n.expires_on = pdate(p['expires'], 'Expiry date') if p.get('expires') else None
+    n.save()
+    S.audit(user, 'Saved notice', 'Notice Board', n.title[:60])
+    return {'message': 'Notice published.'}
+
+
+@action('notice_toggle', (SA, CA))
+def notice_toggle(user, p):
+    n = get(Notice, pk=p['id'])
+    if user.role == CA and (n.college_id is None or n.college.code != user.college_code):
+        raise ActionError('You can only manage your own college notices.', 403)
+    n.is_published = not n.is_published
+    n.save()
+    S.audit(user, f'{"Published" if n.is_published else "Unpublished"} notice', 'Notice Board', n.title[:60])
+    return {'message': 'Notice updated.'}
+
+
+@action('seats_save', (SA, CA))
+def seats_save(user, p):
+    """Approved intake for one college/program affiliation. College admins may only set their own college."""
+    req(p, 'progId')
+    code = user.college_code if user.role == CA else (p.get('college') or '')
+    cp = get(CollegeProgram, college__code=code, program__code=p['progId'])
+    try:
+        n = int(p.get('seats') or 0)
+    except ValueError:
+        raise ActionError('Seats must be a number.')
+    if n < 0 or n > 5000:
+        raise ActionError('Seats must be between 0 and 5000.')
+    cp.seats = n
+    cp.save(update_fields=['seats'])
+    S.audit(user, f'Set seats to {n}', 'Admissions', f'{code}/{p["progId"]}')
+    return {'message': 'Approved seats saved.'}
+
+
+# ---- Attendance (teacher submits per lecture; final once submitted) ---------------------------
+@action('attendance_submit', (TE,))
+def attendance_submit(user, p):
+    off = get(CourseOffering.objects.select_related('course', 'college'), course__code=p.get('code'), teacher=user)
+    d = pdate(p.get('date'), 'Attendance date')
+    if d > date.today():
+        raise ActionError('Attendance cannot be marked for a future date.')
+    lecture = (p.get('lecture') or 'Lecture 1').strip()[:60]
+    if AttendanceSession.objects.filter(offering=off, date=d, lecture=lecture).exists():
+        raise ActionError(f'Attendance for {lecture} on {d} is already submitted and cannot be edited.', 403)
+    studs = {s.roll_number: s for s in S.enrolled_students(off)}
+    if not studs:
+        raise ActionError('No students are enrolled in this course.')
+    rows = p.get('entries') or {}
+    if set(rows) != set(studs):
+        raise ActionError('Attendance must be marked for every enrolled student.')
+    for roll, e in rows.items():
+        if (e.get('st') or '') not in ('Present', 'Absent', 'Leave'):
+            raise ActionError(f'Invalid attendance status for {roll}.')
+    with transaction.atomic():
+        sess = AttendanceSession.objects.create(offering=off, date=d, lecture=lecture, submitted_by=user)
+        code = {'Present': 'P', 'Absent': 'A', 'Leave': 'L'}
+        AttendanceEntry.objects.bulk_create([
+            AttendanceEntry(session=sess, student=studs[r], status=code[e['st']], remark=(e.get('rem') or '')[:200])
+            for r, e in rows.items()])
+    S.audit(user, 'Submitted attendance', 'Attendance', f'{off.course.code} {d} {lecture}')
+    return {'message': f'Attendance submitted for {len(rows)} students.'}
+
+
+# ---- Custom fields -------------------------------------------------------------------------------
+@action('customfield_save', (SA, CA))
+def customfield_save(user, p):
+    req(p, 'label', 'entity', 'kind')
+    if p['entity'] not in ('STUDENT', 'TEACHER') or p['kind'] not in ('TEXT', 'NUMBER', 'DATE', 'CHOICE'):
+        raise ActionError('Invalid entity or field type.')
+    choices = ','.join(c.strip() for c in str(p.get('choices') or '').split(',') if c.strip())
+    if p['kind'] == 'CHOICE' and not choices:
+        raise ActionError('A choice field needs at least one option.')
+    college = get(College, code=user.college_code) if user.role == CA else (get(College, code=p['college']) if p.get('college') else None)
+    f = get(CustomField, pk=p['id']) if p.get('id') else CustomField()
+    if CustomField.objects.filter(entity=p['entity'], label__iexact=p['label'].strip(), college=college).exclude(pk=f.pk).exists():
+        raise ActionError(f'A {p["entity"].lower()} field called "{p["label"].strip()}" already exists here.')
+    if f.pk and user.role == CA and f.college_id != college.id:
+        raise ActionError('You can only edit your own college fields.', 403)
+    f.college, f.entity, f.label, f.kind, f.choices = college, p['entity'], p['label'].strip()[:80], p['kind'], choices
+    f.required = bool(p.get('required'))
+    f.save()
+    S.audit(user, 'Saved custom field', 'Custom Fields', f.label)
+    return {'message': 'Custom field saved.'}
+
+
+@action('customfield_toggle', (SA, CA))
+def customfield_toggle(user, p):
+    f = get(CustomField, pk=p['id'])
+    if user.role == CA and (f.college_id is None or f.college.code != user.college_code):
+        raise ActionError('You can only manage your own college fields.', 403)
+    f.is_active = not f.is_active
+    f.save(update_fields=['is_active'])
+    S.audit(user, f'{"Activated" if f.is_active else "Deactivated"} custom field', 'Custom Fields', f.label)
+    return {'message': 'Custom field updated.'}
+
+
+@action('customvalues_save', (SA, CA))
+def customvalues_save(user, p):
+    req(p, 'entity', 'pk')
+    ent = p['entity']
+    if ent == 'STUDENT':
+        rec = get(StudentProfile.objects.select_related('college'), pk=p['pk'])
+        code = rec.college.code
+    elif ent == 'TEACHER':
+        rec = get(User, pk=p['pk'], role=TE)
+        code = rec.college_code
+    else:
+        raise ActionError('Invalid entity.')
+    if user.role == CA:
+        own_college(user, code)
+    defs = CustomField.objects.filter(entity=ent, is_active=True).filter(models_Q(college__isnull=True) | models_Q(college__code=code))
+    vals, out = p.get('values') or {}, dict(rec.custom_data or {})
+    for f in defs:
+        v = str(vals.get(str(f.id), '') if vals.get(str(f.id)) is not None else '').strip()
+        if not v:
+            if f.required:
+                raise ActionError(f'"{f.label}" is required.')
+            out.pop(str(f.id), None)
+            continue
+        if f.kind == 'NUMBER':
+            try:
+                float(v)
+            except ValueError:
+                raise ActionError(f'"{f.label}" must be a number.')
+        elif f.kind == 'DATE':
+            pdate(v, f.label)
+        elif f.kind == 'CHOICE' and v not in [c.strip() for c in f.choices.split(',')]:
+            raise ActionError(f'"{f.label}" must be one of: {f.choices}.')
+        out[str(f.id)] = v[:300]
+    rec.custom_data = out
+    rec.save(update_fields=['custom_data'])
+    S.audit(user, 'Saved custom field values', 'Custom Fields', str(p['pk']))
+    return {'message': 'Custom field values saved.'}
+
+
+# ---- Admission fee / documents ---------------------------------------------------------------
+@action('admission_fee_mark', (CA,))
+def admission_fee_mark(user, p):
+    a = _own_application(user, p['id'])
+    if a.status == AdmissionApplication.Status.ADMITTED:
+        raise ActionError('This applicant has already been admitted.')
+    paid = bool(p.get('paid', True))
+    a.fee_status = 'PAID' if paid else 'UNPAID'
+    a.fee_paid_on = date.today() if paid else None
+    a.save(update_fields=['fee_status', 'fee_paid_on', 'updated_at'])
+    S.audit(user, f'Application fee marked {a.fee_status.lower()}', 'Admissions', a.applicant_name)
+    return {'message': f'Application fee marked {a.fee_status.lower()}.'}
+
+
+@action('admission_doc_delete', (CA,))
+def admission_doc_delete(user, p):
+    d = get(ApplicationDocument.objects.select_related('application__college'), pk=p['id'])
+    own_college(user, d.application.college.code)
+    if d.application.status == AdmissionApplication.Status.ADMITTED:
+        raise ActionError('Documents of an admitted applicant cannot be removed.')
+    d.file.delete(save=False)
+    d.delete()
+    S.audit(user, 'Deleted application document', 'Admissions', d.application.applicant_name)
+    return {'message': 'Document removed.'}
+
+
+# ---- Notice attachments / read receipts ---------------------------------------------------------
+@action('notice_attach_delete', (SA, CA))
+def notice_attach_delete(user, p):
+    a = get(NoticeAttachment.objects.select_related('notice__college'), pk=p['id'])
+    if user.role == CA and (a.notice.college_id is None or a.notice.college.code != user.college_code):
+        raise ActionError('You can only manage your own college notices.', 403)
+    a.file.delete(save=False)
+    a.delete()
+    return {'message': 'Attachment removed.'}
+
+
+@action('notice_read', (SA, CA, TE, ST))
+def notice_read(user, p):
+    """Mark notices as read. Only notices this user is actually allowed to see are recorded."""
+    from apps.exams import bootstrap
+    ids = {int(i) for i in (p.get('ids') or []) if str(i).isdigit()}
+    visible = {n['id'] for n in bootstrap.build(user)['notices']}
+    n = 0
+    for nid in ids & visible:
+        _, made = NoticeRead.objects.get_or_create(notice_id=nid, user=user)
+        n += made
+    return {'message': f'{n} notice(s) marked read.'}
+
+
+# ---- Attendance correction requests -------------------------------------------------------------
+@action('attendance_correct_request', (TE,))
+def attendance_correct_request(user, p):
+    req(p, 'session', 'roll', 'status', 'reason')
+    e = get(AttendanceEntry.objects.select_related('session__offering__course', 'student'),
+            session_id=p['session'], student__roll_number=p['roll'], session__offering__teacher=user)
+    code = {'Present': 'P', 'Absent': 'A', 'Leave': 'L'}.get(p['status'])
+    if not code:
+        raise ActionError('Status must be Present, Absent or Leave.')
+    if code == e.status:
+        raise ActionError('The student already has that status.')
+    if AttendanceCorrection.objects.filter(entry=e, status='PENDING').exists():
+        raise ActionError('A correction for this student is already pending.')
+    AttendanceCorrection.objects.create(entry=e, new_status=code, reason=p['reason'].strip()[:255], requested_by=user)
+    S.audit(user, 'Requested attendance correction', 'Attendance', f'{p["roll"]} {e.session.offering.course.code}')
+    return {'message': 'Correction sent to the college admin for approval.'}
+
+
+@action('attendance_correct_decide', (CA,))
+def attendance_correct_decide(user, p):
+    c = get(AttendanceCorrection.objects.select_related('entry__session__offering__college', 'entry__student'), pk=p['id'])
+    own_college(user, c.entry.session.offering.college.code)
+    if c.status != 'PENDING':
+        raise ActionError('This request has already been decided.')
+    approve = p.get('decision') == 'Approved'
+    if p.get('decision') not in ('Approved', 'Rejected'):
+        raise ActionError('Decision must be Approved or Rejected.')
+    if approve:
+        c.entry.status = c.new_status
+        c.entry.save(update_fields=['status'])
+    c.status, c.decided_by, c.decided_at = ('APPROVED' if approve else 'REJECTED'), user, timezone.now()
+    c.decision_note = (p.get('note') or '')[:255]
+    c.save()
+    S.audit(user, f'Attendance correction {c.status.lower()}', 'Attendance', c.entry.student.roll_number)
+    return {'message': f'Correction {c.status.lower()}.'}

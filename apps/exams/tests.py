@@ -1,5 +1,6 @@
 """Tests for Stages 3-7: marks, locks, results, documents, fees, registration, admin CRUD, API security."""
 import json
+from decimal import Decimal
 from datetime import timedelta
 
 from django.contrib.auth import get_user_model
@@ -37,9 +38,12 @@ class Base(TestCase):
 
 class GradingTests(TestCase):
     def test_grade_boundaries(self):
-        self.assertEqual(S.grade_for(85), ('A', 4))
-        self.assertEqual(S.grade_for(84.9), ('A-', 3.67))
-        self.assertEqual(S.grade_for(50), ('D', 1))
+        # UPR grading system: full policy table is checked in test_grading_policy.py
+        self.assertEqual(S.grade_for(80), ('A', 4))
+        self.assertEqual(S.grade_for(79.5), ('B', Decimal('3.9')))
+        self.assertEqual(S.grade_for(65), ('B', 3))
+        self.assertEqual(S.grade_for(64.5), ('C', Decimal('2.9')))
+        self.assertEqual(S.grade_for(50), ('C', 2))
         self.assertEqual(S.grade_for(49.9), ('F', 0))
         self.assertEqual(S.grade_for(0), ('F', 0))
 
@@ -137,7 +141,7 @@ class PageRoutingTests(Base):
             c = self.login(user)
             for f in glob.glob(str(settings.BASE_DIR / 'frontend' / 'templates' / folder / '*.html')):
                 name = os.path.basename(f)
-                if name.startswith('attendance') or name in ('student_form.html', 'student_detail.html'):
+                if name in ('student_form.html', 'student_detail.html'):
                     continue
                 self.assertEqual(c.get(f'/templates/{folder}/{name}').status_code, 200, f'{folder}/{name}')
 
@@ -301,8 +305,8 @@ class ResultTests(Base):
         rr.save()
         r, j = self.act(ca, 'result_modify', pk=stu.id, notif='Passed')
         self.assertEqual(r.status_code, 403)
-        r, j = self.act(ca, 'result_request', pk=stu.id, reason='Marks re-check')
-        self.assertEqual(r.status_code, 200)
+        r, j = self.act(ca, 'result_request', pk=stu.id, reason='Marks re-check', to='Passed')
+        self.assertEqual(r.status_code, 200, j)
         r, j = self.act(ca, 'result_request', pk=stu.id)
         self.assertEqual(r.status_code, 400)
         r, j = self.act(self.login('controller.upr'), 'result_modify', pk=stu.id, notif='Passed')
@@ -601,11 +605,16 @@ class StudentTests(Base):
 
     def test_roll_slip_eligibility(self):
         stu = StudentProfile.objects.get(roll_number='PVDC-BSCS-25-001')
-        self.assertTrue(S.slip_info(stu)['ok'])
-        stu.challans.filter(head='Examination Fee').update(status='Unpaid', paid_on=None)
+        cur = (stu.college.academic_session or stu.admission_session).name
+        stu.challans.filter(head='Semester-wise Fees').update(session=cur)   # fee must belong to the college's current session
+        info = S.slip_info(stu)
+        self.assertTrue(info['eligible'], info['why'])                      # fees paid, registered, no penalty
+        self.assertFalse(info['ok'])                           # ...but the university has not issued the slip yet
+        self.assertIn('not issued', info['why'])
+        stu.challans.filter(head='Semester-wise Fees').update(status='Unpaid', paid_on=None)
         info = S.slip_info(StudentProfile.objects.get(pk=stu.pk))
-        self.assertFalse(info['ok'])
-        self.assertIn('examination fee', info['why'])
+        self.assertFalse(info['eligible'])
+        self.assertIn('semester fee', info['why'])
 
     def test_overdue_challan_flagged(self):
         stu = StudentProfile.objects.get(roll_number='PVDC-BSCS-25-001')
@@ -735,8 +744,8 @@ class ProfileAndPasswordTests(Base):
     def test_profile_email(self):
         c = self.login('t01')
         self.assertEqual(self.act(c, 'profile_email', email='not-an-email')[0].status_code, 400)
-        self.assertEqual(self.act(c, 'profile_email', email='new@x.pk')[0].status_code, 200)
-        self.assertEqual(User.objects.get(username='t01').email, 'new@x.pk')
+        self.assertEqual(self.act(c, 'profile_email', email='new@gmail.com')[0].status_code, 200)
+        self.assertEqual(User.objects.get(username='t01').email, 'new@gmail.com')
 
 
 class SeedTests(Base):

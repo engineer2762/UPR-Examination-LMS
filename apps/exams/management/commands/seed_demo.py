@@ -13,7 +13,8 @@ from django.db import transaction
 from django.conf import settings
 
 from apps.academics.models import (
-    AcademicSession, College, CollegeProgram, Course, CourseOffering, Program,
+    AcademicSession, AdmissionApplication, College, CollegeProgram, Course, CourseOffering, Department, Faculty,
+    Notice, CustomField, Program,
     Semester, StudentEnrollment, StudentProfile,
 )
 from apps.exams import services as S
@@ -106,7 +107,8 @@ class Command(BaseCommand):
             self.stdout.write('Resetting data ...')
             for m in (AuditLog, TranscriptModel(), Degree, DMC, ResultRecord, Penalty, StudentChallan, FeePayment,
                       FeeDeadline, MarksEntry, MarksSheet, CourseLock, StudentEnrollment, StudentProfile,
-                      CourseOffering, Course, Semester, CollegeProgram, Program, College, AcademicSession):
+                      CourseOffering, Course, Semester, CollegeProgram, AdmissionApplication, Notice, CustomField, Department,
+                      Faculty, Program, College, AcademicSession):
                 m.objects.all().delete()
             User.objects.all().delete()
         if College.objects.exists():
@@ -137,6 +139,41 @@ class Command(BaseCommand):
                                                     is_active=active)
             for pc in pl:
                 CollegeProgram.objects.create(college=colleges[code], program=progs[pc], is_active=True)
+
+        # ---- faculties / departments (Faculty -> Department -> Program), affiliation details, admissions, notices
+        fac = {c: Faculty.objects.create(code=c, name=n) for c, n in
+               [('FSC', 'Faculty of Sciences'), ('FSS', 'Faculty of Social Sciences & Humanities'),
+                ('FED', 'Faculty of Education'), ('FPH', 'Faculty of Pharmacy')]}
+        depts = {}
+        for code, name, fc in [('CS', 'Department of Computer Science', 'FSC'), ('MT', 'Department of Mathematics', 'FSC'),
+                               ('PH', 'Department of Physics', 'FSC'), ('CH', 'Department of Chemistry', 'FSC'),
+                               ('EN', 'Department of English', 'FSS'), ('CM', 'Department of Commerce', 'FSS'),
+                               ('ED', 'Department of Education', 'FED'), ('PM', 'Department of Pharmacy', 'FPH')]:
+            depts[code] = Department.objects.create(code=code, name=name, faculty=fac[fc])
+        for dc, hn, hd in [('CS', 'Dr. Imran Khan', 'Chairperson'), ('MT', 'Dr. Saima Naz', 'Professor'),
+                           ('EN', 'Dr. Tariq Mehmood', 'Associate Professor')]:
+            Department.objects.filter(code=dc).update(head_name=hn, head_designation=hd)
+        for pc, dc in {'BSCS': 'CS', 'BSMT': 'MT', 'BSEN': 'EN', 'ADCM': 'CM', 'BED': 'ED', 'PHRM': 'PM',
+                       'MPHY': 'PH', 'PHCH': 'CH'}.items():
+            progs[pc].department = depts[dc]
+            progs[pc].save(update_fields=['department'])
+        for i, (cc, col) in enumerate(colleges.items(), 1):
+            col.gender_type = 'GIRLS' if cc == 'AGDC' else 'COED'
+            col.affiliation_number = f'UPR/AFF/{2015 + i}/{100 + i}'
+            col.affiliation_date = date(2015 + i, 6, 1)
+            col.save(update_fields=['gender_type', 'affiliation_number', 'affiliation_date'])
+        fall = sessions['Fall 2026']
+        for n, (nm, fa, cc, pc, ob) in enumerate([
+                ('Hamza Aziz', 'Aziz Khan', 'PVDC', 'BSCS', 842), ('Mariam Bibi', 'Rafique Ahmed', 'PVDC', 'BSCS', 910),
+                ('Usama Tahir', 'Tahir Mahmood', 'PVDC', 'BSMT', 768), ('Iqra Shaheen', 'Shaheen Akhtar', 'HMDC', 'BSEN', 801),
+                ('Saad Farooq', 'Farooq Ali', 'HMDC', 'BSCS', 735)], 1):
+            AdmissionApplication.objects.create(college=colleges[cc], program=progs[pc], session=fall,
+                                                applicant_name=nm, father_name=fa, cnic=f'82101-{1000000 + n}-1',
+                                                marks_obtained=ob, marks_total=1100)
+        Notice.objects.create(title='Fall 2026 admissions open', audience='ALL',
+                              body='Admissions for Fall 2026 are open in all affiliated colleges. Colleges must submit merit lists to the university.')
+        Notice.objects.create(college=colleges['PVDC'], title='PVDC: mid-term schedule', audience='STUDENTS',
+                              body='Mid-term examinations begin next week. Collect your roll number slip from the college office.')
 
         # ---- users
         self.mkuser('controller.upr', 'Controller', 'of Examinations', 'UNIVERSITY_ADMIN', superuser=True)

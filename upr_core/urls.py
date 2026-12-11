@@ -8,7 +8,15 @@ from django.conf import settings
 from django.conf.urls.static import static
 from django.views.generic import RedirectView
 from django.views.static import serve as static_serve
+from django.views.decorators.cache import never_cache
 from django.urls import re_path
+
+def asset_serve(request, path, document_root=None):
+    """Serve frontend assets; browsers re-check cheaply (304) for CSS/JS and keep images for a day."""
+    resp = static_serve(request, path, document_root=document_root)
+    resp['Cache-Control'] = 'no-cache' if path.endswith(('.css', '.js', '.html')) else 'public, max-age=86400'
+    return resp
+
 
 urlpatterns = [
     path('admin/', admin.site.urls),
@@ -20,7 +28,7 @@ urlpatterns = [
     path('templates/login.html', RedirectView.as_view(pattern_name='accounts:login', permanent=False)),
     path('', RedirectView.as_view(pattern_name='accounts:login', permanent=False)),
     # Frontend assets are referenced as ../../assets/... by the existing templates.
-    re_path(r'^assets/(?P<path>.*)$', static_serve, {'document_root': settings.BASE_DIR / 'frontend' / 'assets'}),
+    re_path(r'^assets/(?P<path>.*)$', asset_serve, {'document_root': settings.BASE_DIR / 'frontend' / 'assets'}),
 ]
 
 # Serve media and static files in development mode

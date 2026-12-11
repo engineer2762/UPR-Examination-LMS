@@ -1,4 +1,5 @@
 """JSON API (bootstrap + actions) and the frontend page server."""
+import csv
 import json
 from pathlib import Path
 
@@ -9,6 +10,7 @@ from django.shortcuts import redirect, render
 from django.views.decorators.csrf import ensure_csrf_cookie
 from django.views.decorators.http import require_GET, require_POST
 
+from apps.accounts.photos import photo_url
 from apps.exams import actions, bootstrap
 
 ROLE_FOLDER = {'UNIVERSITY_ADMIN': 'super_admin', 'COLLEGE_ADMIN': 'college_admin',
@@ -31,7 +33,7 @@ def api_me(request):
     return JsonResponse({'authenticated': True, 'username': u.username, 'role': u.role,
                          'folder': ROLE_FOLDER.get(u.role, ''), 'name': u.get_full_name() or u.username,
                          'college': u.college_code, 'email': u.email,
-                         'photo': u.profile_photo.url if u.profile_photo else '',
+                         'photo': photo_url(u),
                          'email_verified': u.email_verified})
 
 
@@ -39,7 +41,58 @@ def api_me(request):
 def api_bootstrap(request):
     if not request.user.is_authenticated:
         return _unauth()
-    return JsonResponse(bootstrap.build(request.user))
+    return JsonResponse(bootstrap.build(request.user, request.session.get('upr_campus', '')))
+
+
+def _safe_cell(v):
+    """Neutralise spreadsheet formula injection in exported CSV cells."""
+    v = '' if v is None else str(v)
+    return "'" + v if v[:1] in ('=', '+', '-', '@', '\t', '\r') else v
+
+
+@require_GET
+def api_export(request, kind):
+    """CSV exports. Rows come from bootstrap.build(), so they carry the same role/college scoping as the API."""
+    if not request.user.is_authenticated:
+        return _unauth()
+    if request.user.role not in ('UNIVERSITY_ADMIN', 'COLLEGE_ADMIN'):
+        raise PermissionDenied
+    d = bootstrap.build(request.user, request.session.get('upr_campus', ''))
+    if kind == 'admissions':
+        head = ['College', 'Program', 'Session', 'Merit Rank', 'Applicant', 'Father', 'CNIC', 'Marks', 'Total', 'Merit %', 'Status', 'Roll No.']
+        rows, rank = [], {}
+        for a in sorted(d['admissions'], key=lambda a: (a['collegeId'], a['progId'], a['session'], -a['merit'])):
+            k = (a['collegeId'], a['progId'], a['session'])
+            rank[k] = rank.get(k, 0) + 1
+            rows.append([a['college'], a['program'], a['session'], rank[k], a['name'], a['father'], a['cnic'],
+                         a['obt'], a['total'], a['merit'], a['status'], a['roll']])
+    elif kind == 'attendance':
+        head = ['College', 'Course', 'Title', 'Date', 'Lecture', 'Total', 'Present', 'Absent', 'Leave']
+        rows = [[a['college'], a['code'], a['title'], a['date'], a['lecture'], a['total'], a['present'], a['absent'], a['leave']]
+                for a in d['attRecords']]
+    elif kind == 'shortage':
+        head = ['College', 'Roll No.', 'Student', 'Course', 'Title', 'Lectures Held', 'Present', 'Attendance %']
+        rows = [[a['college'], a['roll'], a['name'], a['code'], a['title'], a['held'], a['present'], a['pct']] for a in d['attShort']]
+    elif kind in ('students', 'teachers'):
+        ent = 'STUDENT' if kind == 'students' else 'TEACHER'
+        cf = [f for f in d['customFields'] if f['entity'] == ent and f['status'] == 'Active']
+        if kind == 'students':
+            head = ['College', 'Roll No.', 'Registration No.', 'Name', 'Father', 'Program', 'Semester', 'Status'] + [f['label'] for f in cf]
+            rows = [[r['college'], r['roll'], r['reg'], r['name'], r['father'], r['program'], r['sem'], r['status']] +
+                    [(r.get('custom') or {}).get(str(f['id']), '') for f in cf] for r in d['students']]
+        else:
+            head = ['College', 'Teacher ID', 'Name', 'Email', 'Department', 'Designation', 'Joined', 'Status'] + [f['label'] for f in cf]
+            rows = [[r['college'], r['id'], r['name'], r['email'], r['dept'], r['desig'], r['joined'], r['status']] +
+                    [(r.get('custom') or {}).get(str(f['id']), '') for f in cf] for r in d['teachers']]
+    else:
+        raise Http404()
+    resp = HttpResponse(content_type='text/csv; charset=utf-8')
+    resp['Content-Disposition'] = f'attachment; filename="{kind}.csv"'
+    w = csv.writer(resp)
+    w.writerow(head)
+    for r in rows:
+        w.writerow([_safe_cell(c) for c in r])
+    return resp
 
 
 @require_POST
@@ -94,7 +147,7 @@ def frontend_page(request, folder, page):
         if not request.user.is_authenticated:
             return redirect(f'/login/?next={request.path}')
         return render(request, f'documents/{page}')
-    if folder not in FOLDER_ROLE or not page.endswith('.html') or page in ATTENDANCE_PAGES:
+    if folder not in FOLDER_ROLE or not page.endswith('.html'):
         raise Http404()
     if not request.user.is_authenticated:
         return redirect(f'/login/?next={request.path}')

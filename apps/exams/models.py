@@ -168,6 +168,21 @@ class ResultRecord(models.Model):
     notif_state = models.CharField(max_length=20, choices=Notif.choices, default=Notif.NOT_NOTIFIED)
     prior_cgpa = models.DecimalField(max_digits=4, decimal_places=2, null=True, blank=True)
     prior_credits = models.PositiveSmallIntegerField(default=0)
+
+    class Standing(models.TextChoices):
+        """Academic standing carried into the semester (UPR policy 12.1). 'Dropped' is only ever an
+        outcome of evaluating a semester, never a state that is carried forward."""
+        GOOD = 'Good Standing', _('Good Standing')
+        PROBATION_1 = '1st Probation', _('1st Probation')
+        LAST_PROBATION = 'Last Probation', _('Last Probation')
+        RELEGATED = 'Relegated', _('Relegated (repeating semester)')
+
+    prior_standing = models.CharField(
+        max_length=20, choices=Standing.choices, default=Standing.GOOD,
+        help_text='Standing the student carries into the current semester, from the previous semester result.')
+    relegation_used = models.BooleanField(
+        default=False,
+        help_text='The student has already been relegated once; policy allows relegation only once.')
     cleared_backlog = models.BooleanField(default=False,
                                           help_text='Student failed earlier and later cleared (Failed-Passed rule).')
     updated_at = models.DateTimeField(auto_now=True)

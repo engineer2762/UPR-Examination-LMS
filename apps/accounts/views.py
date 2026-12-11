@@ -9,6 +9,8 @@ from django.http import JsonResponse, HttpResponse
 from django.shortcuts import render, redirect
 from django.utils.decorators import method_decorator
 from django.views import View
+from django.views.decorators.csrf import csrf_exempt
+from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import ensure_csrf_cookie
 
 from apps.accounts.decorators import (
@@ -17,8 +19,26 @@ from apps.accounts.decorators import (
     teacher_required,
     student_required,
 )
+from apps.accounts.photos import PhotoError, photo_url, process_profile_photo
 
 
+def csrf_failure(request, reason=''):
+    """Friendly replacement for Django's raw 403 page.
+
+    A CSRF failure almost always means the page was open for a long time, came from
+    the browser cache/back button, or the browser holds an old cookie. Send the
+    person back to a freshly rendered login page instead of a dead-end error.
+    """
+    if request.headers.get('x-requested-with') == 'XMLHttpRequest' or request.content_type == 'application/json':
+        return JsonResponse({'success': False, 'error': 'Your session expired. Reload the page and try again.'}, status=403)
+    try:
+        messages.error(request, 'Your page was out of date. Please sign in again.')
+    except Exception:
+        pass
+    return redirect('accounts:login')
+
+
+@method_decorator(never_cache, name='dispatch')
 @method_decorator(ensure_csrf_cookie, name='dispatch')
 class LoginView(View):
     """
@@ -136,6 +156,7 @@ class LoginView(View):
         })
 
 
+@method_decorator(csrf_exempt, name='dispatch')
 class LogoutView(View):
     """
     Clears the user session and redirects to the login screen.
@@ -204,18 +225,10 @@ def api_profile(request):
 
     photo = request.FILES.get('photo')
     if photo:
-        if photo.size > 5 * 1024 * 1024:
-            return JsonResponse({'ok': False, 'error': 'Profile photos must be 5 MB or smaller.'}, status=400)
-        ext = photo.name.rsplit('.', 1)[-1].lower() if '.' in photo.name else ''
-        header = photo.read(12)
-        photo.seek(0)
-        valid = (
-            (ext in ('jpg', 'jpeg') and header.startswith(b'\xff\xd8\xff')) or
-            (ext == 'png' and header.startswith(b'\x89PNG\r\n\x1a\n')) or
-            (ext == 'webp' and header[:4] == b'RIFF' and header[8:12] == b'WEBP')
-        )
-        if not valid:
-            return JsonResponse({'ok': False, 'error': 'Choose a valid JPEG, PNG or WebP image.'}, status=400)
+        try:
+            photo = process_profile_photo(photo, user.username)
+        except PhotoError as exc:
+            return JsonResponse({'ok': False, 'error': str(exc)}, status=400)
 
     old_photo = user.profile_photo
     user.first_name = first_name
@@ -247,7 +260,46 @@ def api_profile(request):
         'name': user.get_full_name() or user.username,
         'email': user.email,
         'email_verified': user.email_verified,
-        'photo': user.profile_photo.url if user.profile_photo else '',
+        'photo': photo_url(user),
+    })
+
+
+def api_profile_photo(request):
+    """Upload, replace or remove the signed-in user's own profile photo (students included)."""
+    if not request.user.is_authenticated:
+        return JsonResponse({'ok': False, 'error': 'Authentication required.'}, status=401)
+    if request.method != 'POST':
+        return JsonResponse({'ok': False, 'error': 'POST is required.'}, status=405)
+
+    user = request.user
+    upload = request.FILES.get('photo')
+    remove = request.POST.get('remove') == '1'
+    if not upload and not remove:
+        return JsonResponse({'ok': False, 'error': 'Choose a photo to upload.'}, status=400)
+
+    old_name = user.profile_photo.name if user.profile_photo else ''
+    storage = user.profile_photo.storage
+    if upload:
+        try:
+            processed = process_profile_photo(upload, user.username)
+        except PhotoError as exc:
+            return JsonResponse({'ok': False, 'error': str(exc)}, status=400)
+        user.profile_photo.save(processed.name, processed, save=False)
+    else:
+        user.profile_photo = ''
+    user.save(update_fields=['profile_photo'])
+    if old_name and old_name != (user.profile_photo.name if user.profile_photo else ''):
+        try:
+            storage.delete(old_name)
+        except OSError:
+            pass
+
+    from apps.exams.services import audit
+    audit(user, 'Updated profile photo' if upload else 'Removed profile photo', 'Profile', user.username)
+    return JsonResponse({
+        'ok': True,
+        'message': 'Photo updated.' if upload else 'Photo removed.',
+        'photo': photo_url(user),
     })
 
 

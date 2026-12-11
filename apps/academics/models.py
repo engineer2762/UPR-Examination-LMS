@@ -44,6 +44,27 @@ class College(models.Model):
         'AcademicSession', on_delete=models.SET_NULL, null=True, blank=True,
         related_name='colleges', help_text=_('Academic session assigned to this college.')
     )
+    class GenderType(models.TextChoices):
+        BOYS = 'BOYS', _('Boys')
+        GIRLS = 'GIRLS', _('Girls')
+        COED = 'COED', _('Co-Education')
+
+    application_fee = models.DecimalField(
+        max_digits=10, decimal_places=2, default=0,
+        help_text=_('Admission application fee in PKR. 0 = no fee (applications count as paid).')
+    )
+    gender_type = models.CharField(
+        max_length=10, choices=GenderType.choices, default=GenderType.COED,
+        help_text=_('Boys / Girls / Co-education college.')
+    )
+    affiliation_number = models.CharField(
+        max_length=60, blank=True,
+        help_text=_('Official university affiliation letter / notification number.')
+    )
+    affiliation_date = models.DateField(
+        null=True, blank=True,
+        help_text=_('Date the university granted affiliation to this college.')
+    )
     is_active = models.BooleanField(
         default=True,
         help_text=_('Designates whether this affiliated college is currently operational.')
@@ -117,6 +138,41 @@ class AcademicSession(models.Model):
             raise ValidationError({'end_date': _('Session end date cannot be earlier than start date.')})
 
 
+class Faculty(models.Model):
+    """University faculty (e.g. Faculty of Computing). Faculty -> Department -> Program."""
+    code = models.CharField(max_length=20, unique=True, db_index=True)
+    name = models.CharField(max_length=200)
+    is_active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = _('Faculty')
+        verbose_name_plural = _('Faculties')
+        ordering = ['name']
+
+    def __str__(self):
+        return f"{self.name} ({self.code})"
+
+
+class Department(models.Model):
+    """Academic department that belongs to a faculty and owns degree programs."""
+    faculty = models.ForeignKey(Faculty, on_delete=models.CASCADE, related_name='departments')
+    head_name = models.CharField(max_length=150, blank=True, help_text=_('Head of department (name).'))
+    head_designation = models.CharField(max_length=100, blank=True, help_text=_('e.g. Professor / Chairperson.'))
+    code = models.CharField(max_length=20, unique=True, db_index=True)
+    name = models.CharField(max_length=200)
+    is_active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = _('Department')
+        verbose_name_plural = _('Departments')
+        ordering = ['faculty__name', 'name']
+
+    def __str__(self):
+        return f"{self.name} ({self.code})"
+
+
 class Program(models.Model):
     """
     Academic degree program (e.g. BSCS, BSMT, BED, Pharm-D).
@@ -158,6 +214,10 @@ class Program(models.Model):
         max_length=100,
         blank=True,
         help_text=_('Academic discipline / subject domain (e.g. Computer Science, Mathematics).')
+    )
+    department = models.ForeignKey(
+        Department, on_delete=models.SET_NULL, null=True, blank=True, related_name='programs',
+        help_text=_('Department that owns this program.')
     )
     is_active = models.BooleanField(
         default=True,
@@ -204,6 +264,9 @@ class CollegeProgram(models.Model):
         null=True,
         blank=True,
         help_text=_('Date when university granted affiliation for this program.')
+    )
+    seats = models.PositiveIntegerField(
+        default=0, help_text=_('Approved intake (seats) per session. 0 = not set / no limit.')
     )
 
     class Meta:
@@ -402,6 +465,8 @@ class CourseOffering(models.Model):
 
 
 class StudentProfile(models.Model):
+    custom_data = models.JSONField(default=dict, blank=True, help_text=_('Values of college/university custom fields.'))
+
     """
     Student Academic Record Groundwork:
     Links an authenticated student user to their college, degree program, admission session,
@@ -522,3 +587,212 @@ class StudentEnrollment(models.Model):
 
     def __str__(self):
         return f"{self.student.roll_number} enrolled in {self.course_offering.course.code}"
+
+
+class AdmissionApplication(models.Model):
+    """Admission application received by an affiliated college for one of its affiliated programs."""
+    class Status(models.TextChoices):
+        APPLIED = 'APPLIED', _('Applied')
+        SELECTED = 'SELECTED', _('Selected')
+        REJECTED = 'REJECTED', _('Rejected')
+        ADMITTED = 'ADMITTED', _('Admitted')
+
+    college = models.ForeignKey(College, on_delete=models.CASCADE, related_name='admission_applications')
+    program = models.ForeignKey(Program, on_delete=models.CASCADE, related_name='admission_applications')
+    session = models.ForeignKey(AcademicSession, on_delete=models.CASCADE, related_name='admission_applications')
+    applicant_name = models.CharField(max_length=150)
+    father_name = models.CharField(max_length=150, blank=True)
+    cnic = models.CharField(max_length=20, blank=True, help_text=_('CNIC / B-Form number.'))
+    email = models.EmailField(blank=True)
+    phone = models.CharField(max_length=30, blank=True)
+    marks_obtained = models.PositiveIntegerField(default=0, help_text=_('Marks in the qualifying exam.'))
+    marks_total = models.PositiveIntegerField(default=1100)
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.APPLIED, db_index=True)
+    student = models.OneToOneField(StudentProfile, on_delete=models.SET_NULL, null=True, blank=True,
+                                   related_name='admission_application')
+    remarks = models.CharField(max_length=255, blank=True)
+    tracking_code = models.CharField(max_length=16, blank=True, db_index=True, help_text=_('Given to the applicant to check status.'))
+    source = models.CharField(max_length=10, default='CLERK', choices=[('CLERK', 'Entered by college'), ('ONLINE', 'Applied online')])
+    fee_amount = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    fee_status = models.CharField(max_length=8, default='PAID', choices=[('PAID', 'Paid'), ('UNPAID', 'Unpaid')])
+    fee_paid_on = models.DateField(null=True, blank=True)
+    challan_no = models.CharField(max_length=24, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = _('Admission Application')
+        verbose_name_plural = _('Admission Applications')
+        ordering = ['college', 'program', '-marks_obtained', 'created_at']
+
+    def __str__(self):
+        return f"{self.applicant_name} -> {self.college.code} / {self.program.code} ({self.status})"
+
+    def save(self, *args, **kwargs):
+        import secrets
+        if not self.tracking_code:
+            self.tracking_code = 'AP' + secrets.token_hex(4).upper()
+        super().save(*args, **kwargs)
+        if not self.challan_no and self.fee_amount:
+            type(self).objects.filter(pk=self.pk).update(challan_no=f'CH-{self.college_id:03d}-{self.pk:06d}')
+            self.challan_no = f'CH-{self.college_id:03d}-{self.pk:06d}'
+
+    @property
+    def merit(self):
+        """Merit percentage (0-100) from the qualifying exam."""
+        return round(100.0 * self.marks_obtained / self.marks_total, 2) if self.marks_total else 0.0
+
+    def clean(self):
+        super().clean()
+        if self.marks_total and self.marks_obtained > self.marks_total:
+            raise ValidationError({'marks_obtained': _('Obtained marks cannot exceed total marks.')})
+        if self.college_id and self.program_id and not CollegeProgram.objects.filter(
+                college=self.college, program=self.program, is_active=True).exists():
+            raise ValidationError({'program': _('This college is not affiliated to offer the selected program.')})
+
+
+class Notice(models.Model):
+    """Notice Board entry published by the university (all colleges) or by one college."""
+    college = models.ForeignKey(College, on_delete=models.CASCADE, null=True, blank=True, related_name='notices',
+                                help_text=_('Empty = visible to every affiliated college.'))
+    title = models.CharField(max_length=200)
+    body = models.TextField()
+    audience = models.CharField(max_length=20, default='ALL',
+                                choices=[('ALL', 'Everyone'), ('STAFF', 'College admins & teachers'),
+                                         ('STUDENTS', 'Students')])
+    posted_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name='+')
+    is_published = models.BooleanField(default=True)
+    expires_on = models.DateField(null=True, blank=True, help_text=_('Hidden from readers after this date.'))
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return self.title
+
+
+class AttendanceSession(models.Model):
+    """One lecture of one course offering. Once created (submitted) it is final."""
+    offering = models.ForeignKey(CourseOffering, on_delete=models.CASCADE, related_name='attendance_sessions')
+    date = models.DateField()
+    lecture = models.CharField(max_length=60, blank=True, default='Lecture 1')
+    submitted_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name='+')
+    submitted_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-date', '-submitted_at']
+        constraints = [models.UniqueConstraint(fields=['offering', 'date', 'lecture'], name='uniq_att_lecture')]
+
+    def __str__(self):
+        return f"{self.offering_id} {self.date} {self.lecture}"
+
+
+class AttendanceEntry(models.Model):
+    class Status(models.TextChoices):
+        PRESENT = 'P', _('Present')
+        ABSENT = 'A', _('Absent')
+        LEAVE = 'L', _('Leave')
+
+    session = models.ForeignKey(AttendanceSession, on_delete=models.CASCADE, related_name='entries')
+    student = models.ForeignKey(StudentProfile, on_delete=models.CASCADE, related_name='attendance_entries')
+    status = models.CharField(max_length=1, choices=Status.choices, default=Status.PRESENT)
+    remark = models.CharField(max_length=200, blank=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['session', 'student'], name='uniq_att_entry')]
+
+
+class CustomField(models.Model):
+    """Extra data field defined by the university (all colleges) or one affiliated college."""
+    class Entity(models.TextChoices):
+        STUDENT = 'STUDENT', _('Student')
+        TEACHER = 'TEACHER', _('Teacher')
+
+    class Kind(models.TextChoices):
+        TEXT = 'TEXT', _('Text')
+        NUMBER = 'NUMBER', _('Number')
+        DATE = 'DATE', _('Date')
+        CHOICE = 'CHOICE', _('Choice')
+
+    college = models.ForeignKey(College, on_delete=models.CASCADE, null=True, blank=True, related_name='custom_fields',
+                                help_text=_('Empty = applies to every affiliated college.'))
+    entity = models.CharField(max_length=10, choices=Entity.choices, default=Entity.STUDENT)
+    label = models.CharField(max_length=80)
+    kind = models.CharField(max_length=10, choices=Kind.choices, default=Kind.TEXT)
+    choices = models.CharField(max_length=300, blank=True, help_text=_('Comma-separated options for Choice fields.'))
+    required = models.BooleanField(default=False)
+    is_active = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ['entity', 'label']
+
+    def __str__(self):
+        return f"{self.get_entity_display()}: {self.label}"
+
+
+from .storage import get_private_storage  # noqa: E402
+
+
+class ApplicationDocument(models.Model):
+    """Scanned document uploaded for an admission application (CNIC, certificates, photo)."""
+    class Kind(models.TextChoices):
+        CNIC = 'CNIC', _('CNIC / B-Form')
+        MATRIC = 'MATRIC', _('Matric certificate')
+        INTER = 'INTER', _('Intermediate certificate')
+        PHOTO = 'PHOTO', _('Photograph')
+        OTHER = 'OTHER', _('Other')
+
+    application = models.ForeignKey(AdmissionApplication, on_delete=models.CASCADE, related_name='documents')
+    kind = models.CharField(max_length=10, choices=Kind.choices, default=Kind.OTHER)
+    file = models.FileField(storage=get_private_storage, upload_to='admissions/%Y/%m/')
+    original_name = models.CharField(max_length=120)
+    content_type = models.CharField(max_length=40)
+    size = models.PositiveIntegerField(default=0)
+    uploaded_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['uploaded_at']
+
+
+class NoticeAttachment(models.Model):
+    notice = models.ForeignKey(Notice, on_delete=models.CASCADE, related_name='attachments')
+    file = models.FileField(storage=get_private_storage, upload_to='notices/%Y/%m/')
+    original_name = models.CharField(max_length=120)
+    content_type = models.CharField(max_length=40)
+    size = models.PositiveIntegerField(default=0)
+    uploaded_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['uploaded_at']
+
+
+class NoticeRead(models.Model):
+    """Read receipt: one row per (notice, user)."""
+    notice = models.ForeignKey(Notice, on_delete=models.CASCADE, related_name='reads')
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='+')
+    read_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['notice', 'user'], name='uniq_notice_read')]
+
+
+class AttendanceCorrection(models.Model):
+    """Teacher asks to change one student's status in a submitted lecture; the college admin decides."""
+    class Status(models.TextChoices):
+        PENDING = 'PENDING', _('Pending')
+        APPROVED = 'APPROVED', _('Approved')
+        REJECTED = 'REJECTED', _('Rejected')
+
+    entry = models.ForeignKey(AttendanceEntry, on_delete=models.CASCADE, related_name='corrections')
+    new_status = models.CharField(max_length=1, choices=AttendanceEntry.Status.choices)
+    reason = models.CharField(max_length=255)
+    requested_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name='+')
+    requested_at = models.DateTimeField(auto_now_add=True)
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.PENDING, db_index=True)
+    decided_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+    decided_at = models.DateTimeField(null=True, blank=True)
+    decision_note = models.CharField(max_length=255, blank=True)
+
+    class Meta:
+        ordering = ['-requested_at']

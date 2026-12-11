@@ -105,3 +105,5 @@ Remove-Item Env:DJANGO_USE_SQLITE_FOR_TESTS
 * [Frontend Audit](docs/frontend_audit.md)
 * [Frontend to Backend Mapping](docs/frontend_backend_mapping.md)
 * [Implementation Tracker](docs/implementation_tracker.md)
+* [Phase 2 changes (affiliated colleges)](docs/PHASE2_CHANGES.md)
+* [Remaining work](docs/REMAINING_WORK.md)

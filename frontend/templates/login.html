@@ -10,6 +10,7 @@
   <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
 
   <link href="../assets/css/style.css" rel="stylesheet">
+<link href="../assets/css/forms.css" rel="stylesheet">
   <link href="../assets/css/login.css" rel="stylesheet">
 </head>
 
@@ -111,12 +112,26 @@
       </form>
     </section>
 
-    <nav class="upr-portal-links" aria-label="Choose Portal"><ul>
-      <li><a href="#" data-role="super_admin">Controller Portal</a></li>
-      <li><a href="#" data-role="college_admin">College Admin Portal</a></li>
-      <li><a href="#" data-role="teacher">Teacher Portal</a></li>
-      <li><a href="#" data-role="student">Student Portal</a></li>
-    </ul></nav>
+    <nav class="upr-portal-links" aria-label="Choose Portal">
+      <div class="upr-section-label">Select Portal</div>
+      <ul>
+        <li><a href="#" data-role="super_admin"><i class="bi bi-shield-lock"></i><span>Controller Portal</span><i class="bi bi-chevron-right upr-arrow"></i></a></li>
+        <li><a href="#" data-role="college_admin"><i class="bi bi-building"></i><span>College Admin Portal</span><i class="bi bi-chevron-right upr-arrow"></i></a></li>
+        <li><a href="#" data-role="teacher"><i class="bi bi-person-workspace"></i><span>Teacher Portal</span><i class="bi bi-chevron-right upr-arrow"></i></a></li>
+        <li><a href="#" data-role="student"><i class="bi bi-mortarboard"></i><span>Student Portal</span><i class="bi bi-chevron-right upr-arrow"></i></a></li>
+      </ul>
+    </nav>
+
+    <section class="upr-admission-area" aria-label="Online Admission">
+      <div class="upr-section-label">Admissions</div>
+      <div class="upr-admission-buttons">
+        <a class="upr-adm-btn upr-adm-primary" href="/apply/">
+          <i class="bi bi-pencil-square"></i>
+          <span>Online Admission</span>
+        </a>
+      </div>
+    </section>
+
     <footer class="upr-login-footer"></footer>
 
   </main>

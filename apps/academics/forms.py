@@ -23,6 +23,26 @@ from apps.academics.models import (
 
 User = get_user_model()
 
+MAX_PHOTO_BYTES = 5 * 1024 * 1024
+
+
+def validate_profile_photo(photo):
+    """Accept only real JPEG / PNG / WebP images up to 5 MB; store them as a square JPEG."""
+    from apps.accounts.photos import PhotoError, process_profile_photo
+    try:
+        return process_profile_photo(photo)
+    except PhotoError as exc:
+        raise ValidationError(str(exc))
+
+
+def _photo_field():
+    return forms.FileField(
+        required=False,
+        label=_('Profile Picture (Avatar)'),
+        widget=forms.FileInput(attrs={'accept': 'image/jpeg,image/png,image/webp', 'class': 'form-control'}),
+        help_text=_('Optional. JPEG, PNG or WebP, up to 5 MB.'),
+    )
+
 
 class StudentCreateForm(forms.Form):
     """
@@ -34,7 +54,8 @@ class StudentCreateForm(forms.Form):
     first_name = forms.CharField(max_length=150, required=True, label=_('First Name'))
     last_name = forms.CharField(max_length=150, required=False, label=_('Last Name'))
     father_name = forms.CharField(max_length=150, required=True, label=_('Father Name'))
-    roll_number = forms.CharField(max_length=60, required=True, label=_('Roll Number'))
+    roll_number = forms.CharField(max_length=60, required=False, label=_('Roll Number'),
+                                  help_text=_('Leave blank to assign the next roll number automatically (1, 2, 3 ...).'))
     registration_number = forms.CharField(max_length=60, required=False, label=_('Registration Number'))
     password = forms.CharField(
         widget=forms.PasswordInput,
@@ -63,6 +84,12 @@ class StudentCreateForm(forms.Form):
         required=False,
         label=_('Current Semester')
     )
+
+    profile_photo = _photo_field()
+
+    def clean_profile_photo(self):
+        photo = self.cleaned_data.get('profile_photo')
+        return validate_profile_photo(photo) if photo else None
 
     def __init__(self, *args, requesting_user=None, **kwargs):
         # For College Admins, normalize the submitted college BEFORE field validation.
@@ -113,9 +140,18 @@ class StudentCreateForm(forms.Form):
 
     def clean_roll_number(self):
         roll_number = self.cleaned_data['roll_number'].strip()
+        if not roll_number:
+            return roll_number
         if StudentProfile.objects.filter(roll_number__iexact=roll_number).exists():
             raise ValidationError(_('A student with this roll number already exists.'))
         return roll_number
+
+    def clean_registration_number(self):
+        from apps.exams import student_admin as SAD
+        reg = (self.cleaned_data.get('registration_number') or '').strip()
+        if reg and SAD.registration_taken(reg):
+            raise ValidationError(_('This registration number is already assigned to another student.'))
+        return reg
 
     def clean_password(self):
         password = self.cleaned_data['password']
@@ -163,6 +199,13 @@ class StudentCreateForm(forms.Form):
         current_semester = data.get('current_semester')
         raw_password = data['password']
 
+        from apps.exams import student_admin as SAD
+        data['roll_number'] = (data.get('roll_number') or '').strip() or SAD.next_roll(college, program, admission_session)
+        reg = (data.get('registration_number') or '').strip()
+        if not reg:
+            reg = SAD.next_registration(college, program, admission_session)
+        data['registration_number'] = reg
+
         # Create CustomUser
         user = User.objects.create_user(
             username=data['username'],
@@ -188,6 +231,11 @@ class StudentCreateForm(forms.Form):
             status=StudentProfile.Status.ACTIVE
         )
 
+        photo = data.get('profile_photo')
+        if photo:
+            user.profile_photo = photo
+            user.save(update_fields=['profile_photo'])
+
         return profile
 
 
@@ -199,6 +247,12 @@ class StudentUpdateForm(forms.ModelForm):
     first_name = forms.CharField(max_length=150, required=True, label=_('First Name'))
     last_name = forms.CharField(max_length=150, required=False, label=_('Last Name'))
     email = forms.EmailField(required=False, label=_('Email'))
+    profile_photo = _photo_field()
+    remove_photo = forms.BooleanField(required=False, label=_('Remove current photo'))
+
+    def clean_profile_photo(self):
+        photo = self.cleaned_data.get('profile_photo')
+        return validate_profile_photo(photo) if photo else None
 
     class Meta:
         model = StudentProfile
@@ -231,6 +285,13 @@ class StudentUpdateForm(forms.ModelForm):
             raise ValidationError({'current_semester': _('Semester must belong to the student program.')})
         return cleaned_data
 
+    def clean_registration_number(self):
+        from apps.exams import student_admin as SAD
+        reg = (self.cleaned_data.get('registration_number') or '').strip()
+        if reg and SAD.registration_taken(reg, exclude_profile=self.instance):
+            raise ValidationError(_('This registration number is already assigned to another student.'))
+        return reg or None
+
     @transaction.atomic
     def save(self, commit=True):
         profile = super().save(commit=False)
@@ -239,7 +300,21 @@ class StudentUpdateForm(forms.ModelForm):
         user.last_name = self.cleaned_data['last_name']
         user.email = self.cleaned_data['email']
         user.registration_number = profile.registration_number
-        user.save(update_fields=['first_name', 'last_name', 'email', 'registration_number'])
+        update_fields = ['first_name', 'last_name', 'email', 'registration_number']
+        old_name = user.profile_photo.name if user.profile_photo else ''
+        new_photo = self.cleaned_data.get('profile_photo')
+        photo_changed = False
+        if new_photo:
+            user.profile_photo = new_photo
+            update_fields.append('profile_photo')
+            photo_changed = True
+        elif self.cleaned_data.get('remove_photo') and old_name:
+            user.profile_photo = ''
+            update_fields.append('profile_photo')
+            photo_changed = True
+        user.save(update_fields=update_fields)
+        if photo_changed and old_name:
+            user.profile_photo.storage.delete(old_name)
 
         if commit:
             profile.save()

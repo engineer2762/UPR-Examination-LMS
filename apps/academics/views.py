@@ -3,6 +3,7 @@ Views for Student Management, Course Registration, and Student Portal Pages.
 """
 
 import json
+from apps.accounts.photos import photo_url
 from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.contrib.auth.mixins import LoginRequiredMixin
@@ -123,6 +124,9 @@ class StudentListView(RoleRequiredMixin, View):
                 'session': s.admission_session.name if s.admission_session else '—',
                 'status': 'Active' if s.status == StudentProfile.Status.ACTIVE else 'Inactive',
                 'regStatus': 'Registered' if s.course_enrollments.filter(is_active=True).exists() else 'Pending',
+                'pk': s.id,
+                'photo': photo_url(s.user),
+                'custom': s.custom_data or {},
             })
 
         if request.headers.get('x-requested-with') == 'XMLHttpRequest' or request.GET.get('format') == 'json':
@@ -151,7 +155,7 @@ class StudentCreateView(RoleRequiredMixin, View):
         return render(request, self.template_name, {'form': form, 'title': 'Register New Student'})
 
     def post(self, request, *args, **kwargs):
-        form = StudentCreateForm(request.POST, requesting_user=request.user)
+        form = StudentCreateForm(request.POST, request.FILES, requesting_user=request.user)
         if form.is_valid():
             profile = form.save()
             messages.success(request, f"Student '{profile.roll_number}' successfully registered.")
@@ -243,7 +247,7 @@ class StudentUpdateView(RoleRequiredMixin, View):
 
     def post(self, request, pk, *args, **kwargs):
         student = self.get_student(pk)
-        form = StudentUpdateForm(request.POST, instance=student, requesting_user=request.user)
+        form = StudentUpdateForm(request.POST, request.FILES, instance=student, requesting_user=request.user)
         if form.is_valid():
             form.save()
             messages.success(request, f"Student '{student.roll_number}' updated successfully.")

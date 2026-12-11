@@ -163,6 +163,7 @@ class Stage4StudentManagementTests(TestCase):
             'program': self.program_bsen.id,
             'admission_session': self.session.id,
             'current_semester': self.sem1_bsen.id,
+            'password': 'SecureStudentPass123!',
         }
         res = self.client.post(reverse('academics:student_create'), post_data)
         self.assertEqual(res.status_code, 302)

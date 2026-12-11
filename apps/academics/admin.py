@@ -5,6 +5,10 @@ Django Admin integration for Academic Structure models.
 from django.contrib import admin
 from apps.academics.models import (
     College,
+    Faculty,
+    Department,
+    AdmissionApplication,
+    Notice,
     AcademicSession,
     Program,
     CollegeProgram,
@@ -115,3 +119,30 @@ class StudentEnrollmentAdmin(admin.ModelAdmin):
     )
     raw_id_fields = ('student', 'course_offering')
     ordering = ('student', 'course_offering')
+
+
+@admin.register(Faculty)
+class FacultyAdmin(admin.ModelAdmin):
+    list_display = ('code', 'name', 'is_active')
+    search_fields = ('code', 'name')
+
+
+@admin.register(Department)
+class DepartmentAdmin(admin.ModelAdmin):
+    list_display = ('code', 'name', 'faculty', 'is_active')
+    list_filter = ('faculty', 'is_active')
+    search_fields = ('code', 'name')
+
+
+@admin.register(AdmissionApplication)
+class AdmissionApplicationAdmin(admin.ModelAdmin):
+    list_display = ('applicant_name', 'college', 'program', 'session', 'marks_obtained', 'marks_total', 'status')
+    list_filter = ('college', 'program', 'session', 'status')
+    search_fields = ('applicant_name', 'father_name', 'cnic')
+    raw_id_fields = ('student',)
+
+
+@admin.register(Notice)
+class NoticeAdmin(admin.ModelAdmin):
+    list_display = ('title', 'college', 'audience', 'is_published', 'created_at')
+    list_filter = ('college', 'audience', 'is_published')

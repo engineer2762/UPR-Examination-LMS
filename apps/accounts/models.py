@@ -92,6 +92,10 @@ class CustomUser(AbstractUser):
         help_text=_('Department / discipline (primarily for teachers).')
     )
 
+    designation = models.CharField(max_length=100, blank=True, help_text=_('Job title, e.g. Lecturer, Assistant Professor.'))
+    joining_date = models.DateField(null=True, blank=True)
+    custom_data = models.JSONField(default=dict, blank=True)
+
     profile_photo = models.FileField(
         upload_to='profile_photos/%Y/%m/',
         blank=True,

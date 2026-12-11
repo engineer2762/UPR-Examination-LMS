@@ -18,7 +18,7 @@ function enc(s){var o='',i,c,ch;s=String(s==null?'':s);
 function rgb(h){h=(h||'#000000').replace('#','');return [0,2,4].map(function(i){return (parseInt(h.substr(i,2),16)/255).toFixed(3)}).join(' ')}
 function n2(v){return (Math.round(v*100)/100).toString()}
 
-function Doc(title){this.title=title||'Document';this.pages=[];this.addPage()}
+function Doc(title){this.title=title||'Document';this.pages=[];this.imgs=[];this.addPage()}
 Doc.prototype.addPage=function(){this.s=[];this.pages.push(this.s);this.y=M;return this};
 Doc.prototype.ensure=function(h){if(this.y+h>H-M){this.addPage();return true}return false};
 Doc.prototype.wrap=function(str,w,f,sz){str=String(str==null?'':str);var words=str.split(/\s+/),lines=[],cur='';
@@ -72,9 +72,29 @@ Doc.prototype.header=function(title,label,o){o=o||{};var y=this.y,ls=54,pad=8*PT
   if(label&&label!=='Original'){var lt=label.toUpperCase(),lw2=mw(lt,'r',10,2)+12,lx=M+(CW+tw)/2+12;
     this.rect(lx,y-1,lw2,tsz+2,{stroke:'#b00020',lw:1.5});this.text(lx,y+1.5,lt,{sz:10,col:'#b00020',cs:2,al:'c',w:lw2})}
   y+=tsz*1.25+3;this.line(M,y,W-M,y,0.75,'#000000');this.y=y+10*PT};
-Doc.prototype.photo=function(x,y){this.rect(x,y,72,72,{fill:'#2f6db5',stroke:'#1f4f86',lw:0.75});
+/* student photograph: the server stores every photo as a JPEG, which a PDF can embed as-is (DCTDecode) */
+var PHOTOS={};
+function jpegInfo(b){if(b.length<4||b.charCodeAt(0)!==255||b.charCodeAt(1)!==216)return null;var i=2,n=b.length,m;
+  while(i+9<n){if(b.charCodeAt(i)!==255){i++;continue}m=b.charCodeAt(i+1);
+    if(m===255){i++;continue}
+    if(m>=192&&m<=207&&m!==196&&m!==200&&m!==204)return {h:(b.charCodeAt(i+5)<<8)|b.charCodeAt(i+6),w:(b.charCodeAt(i+7)<<8)|b.charCodeAt(i+8),c:b.charCodeAt(i+9)};
+    if(m===216||m===1||(m>=208&&m<=215)){i+=2;continue}
+    i+=2+((b.charCodeAt(i+2)<<8)|b.charCodeAt(i+3))}
+  return null}
+U.photoBytes=function(url){if(!url)return null;if(Object.prototype.hasOwnProperty.call(PHOTOS,url))return PHOTOS[url];var res=null;
+  try{var x=new XMLHttpRequest();x.open('GET',url,false);x.overrideMimeType('text/plain; charset=x-user-defined');x.send();
+    if(x.status===200){var t=x.responseText,parts=[],i,j,k=8192,chunk,a;
+      for(i=0;i<t.length;i+=k){chunk=t.substr(i,k);a=new Array(chunk.length);for(j=0;j<chunk.length;j++)a[j]=chunk.charCodeAt(j)&255;parts.push(String.fromCharCode.apply(null,a))}
+      var b=parts.join(''),inf=jpegInfo(b);if(inf&&inf.w&&inf.h&&(inf.c===1||inf.c===3)){inf.d=b;res=inf}}}catch(e){}
+  PHOTOS[url]=res;return res};
+Doc.prototype.photo=function(x,y,url){var im=url?U.photoBytes(url):null;
+  if(im){var k=this.imgs.indexOf(im);if(k<0){k=this.imgs.length;this.imgs.push(im)}
+    var sc=Math.max(72/im.w,72/im.h),dw=im.w*sc,dh=im.h*sc,dx=x+(72-dw)/2,dy=y+(72-dh)/2;
+    this.s.push('q '+n2(x)+' '+n2(H-y-72)+' 72 72 re W n '+n2(dw)+' 0 0 '+n2(dh)+' '+n2(dx)+' '+n2(H-dy-dh)+' cm /Im'+(k+1)+' Do Q');
+    this.rect(x,y,72,72,{stroke:'#1f4f86',lw:0.75});return}
+  this.rect(x,y,72,72,{fill:'#2f6db5',stroke:'#1f4f86',lw:0.75});
   this.text(x,y+26,'Photograph',{sz:7.5,al:'c',w:72,col:'#ffffff'});this.text(x,y+36,'1 \u00D7 1 in',{sz:7.5,al:'c',w:72,col:'#ffffff'})};
-Doc.prototype.infoBlock=function(pairs){var y0=this.y;this.kv(pairs,M,CW-72-14*PT,2);var y1=this.y;this.photo(W-M-72,y0);
+Doc.prototype.infoBlock=function(pairs,photoUrl){var y0=this.y;this.kv(pairs,M,CW-72-14*PT,2);var y1=this.y;this.photo(W-M-72,y0,photoUrl);
   if(this.y<y0+72)this.y=y0+72;this.y+=4};
 Doc.prototype.issue=function(){this.y+=12*PT;this.ensure(16);var w=this.text(M,this.y,'Issue Date: ',{sz:10.5});
   this.text(M+w,this.y,'DD / MM / YYYY (placeholder)',{f:'i',sz:10.5,col:'#777777'});this.y+=16};
@@ -89,17 +109,19 @@ Doc.prototype.gap=function(h){this.y+=h};
 Doc.prototype.build=function(){var pages=this.pages,n=pages.length,objs=[],i;
   objs[1]='<< /Type /Catalog /Pages 2 0 R >>';
   var kids=[];for(i=0;i<n;i++)kids.push((6+2*i)+' 0 R');
+  var xo=this.imgs.length?' /XObject << '+this.imgs.map(function(m,k){return '/Im'+(k+1)+' '+(7+2*n+k)+' 0 R'}).join(' ')+' >>':'';
   objs[2]='<< /Type /Pages /Kids ['+kids.join(' ')+'] /Count '+n+' >>';
   ['Times-Roman','Times-Bold','Times-Italic'].forEach(function(f,k){objs[3+k]='<< /Type /Font /Subtype /Type1 /BaseFont /'+f+' /Encoding /WinAnsiEncoding >>'});
   for(i=0;i<n;i++){var data=pages[i].join('\n');
-    objs[6+2*i]='<< /Type /Page /Parent 2 0 R /MediaBox [0 0 '+W+' '+H+'] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R >> >> /Contents '+(7+2*i)+' 0 R >>';
+    objs[6+2*i]='<< /Type /Page /Parent 2 0 R /MediaBox [0 0 '+W+' '+H+'] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R >>'+xo+' >> /Contents '+(7+2*i)+' 0 R >>';
     objs[7+2*i]='<< /Length '+data.length+' >>\nstream\n'+data+'\nendstream'}
   var info=6+2*n;objs[info]='<< /Title ('+enc(this.title)+') /Producer (UPR Student Portal) >>';
+  var last=info;this.imgs.forEach(function(m,k){objs[info+1+k]='<< /Type /XObject /Subtype /Image /Width '+m.w+' /Height '+m.h+' /ColorSpace /'+(m.c===1?'DeviceGray':'DeviceRGB')+' /BitsPerComponent 8 /Filter /DCTDecode /Length '+m.d.length+' >>\nstream\n'+m.d+'\nendstream';last=info+1+k});
   var out='%PDF-1.4\n%\u00E2\u00E3\u00CF\u00D3\n',off=[];
-  for(i=1;i<=info;i++){off[i]=out.length;out+=i+' 0 obj\n'+objs[i]+'\nendobj\n'}
-  var xr=out.length;out+='xref\n0 '+(info+1)+'\n0000000000 65535 f \n';
-  for(i=1;i<=info;i++)out+=('0000000000'+off[i]).slice(-10)+' 00000 n \n';
-  out+='trailer\n<< /Size '+(info+1)+' /Root 1 0 R /Info '+info+' 0 R >>\nstartxref\n'+xr+'\n%%EOF';
+  for(i=1;i<=last;i++){off[i]=out.length;out+=i+' 0 obj\n'+objs[i]+'\nendobj\n'}
+  var xr=out.length;out+='xref\n0 '+(last+1)+'\n0000000000 65535 f \n';
+  for(i=1;i<=last;i++)out+=('0000000000'+off[i]).slice(-10)+' 00000 n \n';
+  out+='trailer\n<< /Size '+(last+1)+' /Root 1 0 R /Info '+info+' 0 R >>\nstartxref\n'+xr+'\n%%EOF';
   var bytes=new Uint8Array(out.length);for(i=0;i<out.length;i++)bytes[i]=out.charCodeAt(i)&255;return bytes};
 
 U.pdf={Doc:Doc,
@@ -130,7 +152,7 @@ U.pdf.dmc=function(s,label){var r=D.record(s),res=D.resultOf(s),d=new Doc('DMC -
 /* Academic Transcript - same content as DOC.transcript */
 U.pdf.transcript=function(s,label){var r=D.record(s),res=D.resultOf(s),m3=r.thesis,d=new Doc('Transcript - '+s.roll);
   d.header('Academic Transcript',label);
-  d.infoBlock([['Student Name',s.name],['Father Name',s.father],['Roll Number',s.roll],['Registration No.',s.reg],['Program',s.program],['Discipline',s.disc],['College',s.college],['Semester','Semester '+s.sem]]);
+  d.infoBlock([['Student Name',s.name],['Father Name',s.father],['Roll Number',s.roll],['Registration No.',s.reg],['Program',s.program],['Discipline',s.disc],['College',s.college],['Semester','Semester '+s.sem]],s.photo);
   d.gap(4);
   var rows=[{hdr:1,cells:['Sr.','Course Code','Course Title','Credit Hours','Grade'].map(function(t){return {t:t,al:'c'}})}];
   r.courses.forEach(function(c,i){rows.push({cells:[tcell(i+1,{al:'c'}),tcell(c.code,{al:'c'}),tcell(c.title,{al:'l'}),tcell(c.cr,{al:'c'}),tcell(c.grade,{al:'c'})]})});
@@ -146,7 +168,7 @@ U.pdf.transcript=function(s,label){var r=D.record(s),res=D.resultOf(s),m3=r.thes
 U.pdf.slip=function(s,exam){var slip=s.slip||{};exam=exam||slip.exam||'Final Term Examination';var cs=D.enrolledOf(s).slice().sort(function(a,b){return a.code.localeCompare(b.code)}),slots=slip.timetable||[],d=new Doc('Roll Number Slip - '+s.roll);
   function slot(c){return slots.filter(function(x){return String(x.courseId)===String(c.id)||x.code===c.code})[0]||{}}
   d.header('Roll Number Slip','');
-  d.infoBlock([['Student Name',s.name],['Father Name',s.father],['Roll Number',s.roll],['Registration No.',s.reg],['Program',s.program],['Semester','Semester '+s.sem],['College',s.college],['Academic Session',slip.session||s.session],['Examination',exam],['Slip Serial',slip.serial||'Pending'],['Issue Date',U.slipDate(slip.issued_on)],['Venue',slip.venue||'To be announced']]);
+  d.infoBlock([['Student Name',s.name],['Father Name',s.father],['Roll Number',s.roll],['Registration No.',s.reg],['Program',s.program],['Semester','Semester '+s.sem],['College',s.college],['Academic Session',slip.session||s.session],['Examination',exam],['Slip Serial',slip.serial||'Pending'],['Issue Date',U.slipDate(slip.issued_on)],['Venue',slip.venue||'To be announced']],s.photo);
   d.gap(5);
   var rows=[{hdr:1,cells:['Sr.','Course Code','Registered Subject','Exam Date','Start Time'].map(function(t){return {t:t,al:'c'}})}];
   if(cs.length)cs.forEach(function(c,i){var x=slot(c);rows.push({cells:[tcell(i+1,{al:'c'}),tcell(c.code,{al:'c'}),tcell(c.title,{al:'l'}),tcell(U.slipDate(x.date),{al:'c'}),tcell(U.slipTime(x.time),{al:'c'})]})});
