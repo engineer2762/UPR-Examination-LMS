@@ -15,6 +15,7 @@ from django.views.decorators.csrf import ensure_csrf_cookie
 
 from apps.accounts.decorators import (
     university_admin_required,
+    assistant_controller_required,
     college_admin_required,
     teacher_required,
     student_required,
@@ -51,7 +52,7 @@ class LoginView(View):
         # If user is already authenticated, redirect straight to their dashboard
         if request.user.is_authenticated:
             return redirect(request.user.get_portal_dashboard_url())
-        portal_roles = {'super_admin', 'college_admin', 'teacher', 'student'}
+        portal_roles = {'super_admin', 'assistant_controller', 'college_admin', 'teacher', 'student'}
         portal = request.GET.get('portal', 'super_admin')
         return render(request, self.template_name, {
             'portal_role': portal if portal in portal_roles else '',
@@ -94,6 +95,7 @@ class LoginView(View):
         if user is not None:
             portal_roles = {
                 'super_admin': 'UNIVERSITY_ADMIN',
+                'assistant_controller': 'ASSISTANT_CONTROLLER',
                 'college_admin': 'COLLEGE_ADMIN',
                 'teacher': 'TEACHER',
                 'student': 'STUDENT',
@@ -164,6 +166,7 @@ class LogoutView(View):
     def _login_url_for_user(self, user):
         portal = {
             'UNIVERSITY_ADMIN': 'super_admin',
+            'ASSISTANT_CONTROLLER': 'assistant_controller',
             'COLLEGE_ADMIN': 'college_admin',
             'TEACHER': 'teacher',
             'STUDENT': 'student',
@@ -313,6 +316,11 @@ def api_profile_photo(request):
 @university_admin_required()
 def university_admin_dashboard(request):
     return redirect('/templates/super_admin/dashboard.html')
+
+
+@assistant_controller_required
+def assistant_controller_dashboard(request):
+    return redirect('/templates/assistant_controller/dashboard.html')
 
 
 @college_admin_required

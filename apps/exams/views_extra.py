@@ -204,7 +204,7 @@ def api_admission_document(request, pk):
 
 # ===================================================================== notice attachments
 def notice_visible(user, n):
-    if user.role == 'UNIVERSITY_ADMIN':
+    if user.role in ('UNIVERSITY_ADMIN', 'ASSISTANT_CONTROLLER'):
         return True
     if n.college_id and n.college.code != user.college_code:
         return False
@@ -217,13 +217,17 @@ def notice_visible(user, n):
 
 @require_POST
 def api_notice_upload(request, pk):
-    if _role(request) not in ('UNIVERSITY_ADMIN', 'COLLEGE_ADMIN'):
+    if _role(request) not in ('UNIVERSITY_ADMIN', 'ASSISTANT_CONTROLLER', 'COLLEGE_ADMIN'):
         return _json_err('Only administrators can attach files.', 403)
     n = Notice.objects.select_related('college').filter(pk=pk).first()
     if n is None:
         raise Http404
     if request.user.role == 'COLLEGE_ADMIN' and (n.college_id is None or n.college.code != request.user.college_code):
         return _json_err('You can only attach files to your own college notices.', 403)
+    campus = str(request.session.get('upr_campus') or '').strip().upper() \
+        if request.user.role in ('UNIVERSITY_ADMIN', 'ASSISTANT_CONTROLLER') else ''
+    if campus and (n.college_id is None or n.college.code != campus):
+        return _json_err(f'You are working inside {campus}; you can only attach files to {campus} notices.', 403)
     if n.attachments.count() >= MAX_ATTACH_PER_NOTICE:
         return _json_err(f'At most {MAX_ATTACH_PER_NOTICE} attachments per notice.')
     try:
@@ -258,6 +262,9 @@ def api_student_photo(request, pk):
         raise Http404
     if request.user.role == 'COLLEGE_ADMIN' and sp.college.code != request.user.college_code:
         return _json_err('Security violation: you cannot access another college\'s data.', 403)
+    campus = str(request.session.get('upr_campus') or '').strip().upper() if request.user.role == 'UNIVERSITY_ADMIN' else ''
+    if campus and sp.college.code != campus:
+        return _json_err(f'You are working inside {campus}; this student belongs to {sp.college.code}.', 403)
     u = sp.user
     old = u.profile_photo.name if u.profile_photo else ''
     storage = u.profile_photo.storage

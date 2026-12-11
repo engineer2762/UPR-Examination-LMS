@@ -23,6 +23,8 @@ from apps.exams.models import (
 
 User = get_user_model()
 SA, CA, TE, ST = 'UNIVERSITY_ADMIN', 'COLLEGE_ADMIN', 'TEACHER', 'STUDENT'
+AC = 'ASSISTANT_CONTROLLER'          # Assistant Controller (Examinations): below SA, above CA
+UNI = (SA, AC)                       # the two university-level roles that can select a working college
 REGISTRY = {}
 TYPE_TO_DB = {'BS': 'BS', 'AD': 'AD', 'B.Ed': 'BED', 'Pharm-D': 'PHARMD', 'MPhil': 'MPHIL', 'PhD': 'PHD'}
 SEM_COUNT = {'BS': 8, 'AD': 4, 'BED': 8, 'PHARMD': 10, 'MPHIL': 4, 'PHD': 6}
@@ -47,6 +49,10 @@ def dispatch(user, name, payload, request=None):
     fn, roles = REGISTRY[name]
     if user.role not in roles:
         raise ActionError('Access denied: your role cannot perform this action.', 403)
+    # The working college chosen in the Controller / Assistant Controller portal lives in the
+    # server-side session. It is attached to the user for this one call so every guard below
+    # (and the audit trail) sees the same value; it is reset on every dispatch.
+    user._campus = _session_campus(user, request)
     with transaction.atomic():
         if name in ('profile_email', 'campus_select'):
             return fn(user, payload, request=request)
@@ -76,9 +82,81 @@ def get(model, **kw):
         raise ActionError(f'{qs.model.__name__} not found.', 404)
 
 
+def _session_campus(user, request):
+    """Working college selected by a university-level user ('' = all affiliated colleges)."""
+    if user.role not in UNI or request is None or not hasattr(request, 'session'):
+        return ''
+    code = str(request.session.get('upr_campus') or '').strip().upper()
+    return code if code and College.objects.filter(code=code).exists() else ''
+
+
+def campus_of(user):
+    """The working college of a university-level user for the current action ('' = none selected)."""
+    return (getattr(user, '_campus', '') or '') if user.role in UNI else ''
+
+
+def campus_guard(user, college_code):
+    """Once an affiliated college is selected, a university-level user may change that college ONLY."""
+    campus = campus_of(user)
+    if campus and college_code != campus:
+        raise ActionError(
+            f'You are working inside {campus}, but this record belongs to {college_code}. '
+            f'Switch the working college (Campuses page) before changing it.', 403)
+
+
+def global_guard(user, what):
+    """University-wide changes (they would reach every college) need the "all colleges" view."""
+    campus = campus_of(user)
+    if campus:
+        raise ActionError(
+            f'You are working inside {campus}. {what} is a university-wide change that would apply to '
+            f'all affiliated colleges. Choose "All Affiliated Colleges" on the Campuses page first.', 403)
+
+
+def scope_guard(user, college_code, what):
+    """Guard a record that may belong to one college (code) or to the whole university (empty)."""
+    if college_code:
+        campus_guard(user, college_code)
+    else:
+        global_guard(user, what)
+
+
+def acting_college(user):
+    """College a college-bound write acts on: the college admin's own, or a controller's selected one."""
+    if user.role == CA:
+        return get(College, code=user.college_code)
+    campus = campus_of(user)
+    if not campus:
+        raise ActionError('Select an affiliated college first (Campuses page). Course and teacher '
+                          'changes always apply to one college only.')
+    return get(College, code=campus)
+
+
+def uni_college(user, code):
+    """Resolve the college of a notice / custom field / seat setting for a university-level user.
+    The selected working college always wins, so a change can never spill into other colleges."""
+    code, campus = str(code or '').strip().upper(), campus_of(user)
+    if campus:
+        if code and code != campus:
+            campus_guard(user, code)
+        return get(College, code=campus)
+    return get(College, code=code) if code else None
+
+
 def own_college(user, college_code):
     if user.role == CA and user.college_code != college_code:
         raise ActionError('Security violation: you cannot access another college\'s data.', 403)
+    campus_guard(user, college_code)
+
+
+def offerings_in_scope(user, ids):
+    """Offerings for a bulk operation. With a working college selected, every id must belong to it."""
+    qs = CourseOffering.objects.filter(id__in=ids).select_related('college', 'course')
+    campus = campus_of(user)
+    if campus and qs.exclude(college__code=campus).exists():
+        raise ActionError(f'Some selected courses are outside {campus}. You are working inside {campus}; '
+                          f'switch the working college or deselect those courses.', 403)
+    return qs
 
 
 def get_offering(user, pk):
@@ -117,7 +195,9 @@ def college_save(user, p):
     code = p['code'].strip().upper()
     if p.get('pk'):
         c = get(College, pk=p['pk'])
+        campus_guard(user, c.code)
     else:
+        global_guard(user, 'Adding a new affiliated college')
         if College.objects.filter(code__iexact=code).exists():
             raise ActionError(f'A college with code {code} already exists.')
         c = College()
@@ -148,6 +228,7 @@ def college_save(user, p):
 @action('college_toggle', (SA,))
 def college_toggle(user, p):
     c = get(College, pk=p['pk'])
+    campus_guard(user, c.code)
     c.is_active = not c.is_active
     c.save()
     S.audit(user, f'{"Activated" if c.is_active else "Deactivated"} college', 'Colleges', c.code)
@@ -157,6 +238,7 @@ def college_toggle(user, p):
 @action('college_programs', (SA,))
 def college_programs(user, p):
     c = get(College, code=p['code'])
+    campus_guard(user, c.code)
     _set_programs(c, p.get('programs', ''))
     session_name = str(p.get('session', '')).strip()
     if session_name:
@@ -173,10 +255,12 @@ def college_programs(user, p):
 def admin_save(user, p):
     req(p, 'name', 'user', 'email', 'collegeName')
     college = get(College, name=p['collegeName'])
+    campus_guard(user, college.code)
     first, _, last = p['name'].strip().partition(' ')
     password = None
     if p.get('pk'):
         u = get(User, pk=p['pk'], role=CA)
+        campus_guard(user, u.college_code)
     else:
         if User.objects.filter(username__iexact=p['user']).exists():
             raise ActionError('That username is already taken.')
@@ -197,15 +281,62 @@ def admin_save(user, p):
 @action('admin_toggle', (SA,))
 def admin_toggle(user, p):
     u = get(User, pk=p['pk'], role=CA)
+    campus_guard(user, u.college_code)
     u.is_active = not u.is_active
     u.save()
     S.audit(user, f'{"Activated" if u.is_active else "Deactivated"} college admin', 'Colleges', u.username, u.college_code)
     return {'message': 'Admin status updated.'}
 
 
+# ---- Assistant Controllers (Examinations): created and managed by the Controller (SA) only ----------
+@action('controller_save', (SA,))
+def controller_save(user, p):
+    """Create or edit an Assistant Controller account (university-wide, examination management)."""
+    req(p, 'name', 'user', 'email')
+    global_guard(user, 'Managing an Assistant Controller account')
+    username = p['user'].strip()
+    if not username or len(username) > 150 or ' ' in username:
+        raise ActionError('Username is required (no spaces, up to 150 characters).')
+    first, _, last = p['name'].strip().partition(' ')
+    password = None
+    if p.get('pk'):
+        u = get(User, pk=p['pk'], role=AC)
+    else:
+        u = User(role=AC)
+        password = secrets.token_urlsafe(9)          # random one-time password, shown once to the Controller
+        u.set_password(password)
+    if User.objects.filter(username__iexact=username).exclude(pk=u.pk).exists():
+        raise ActionError('That username is already taken.')
+    email = p['email'].strip()
+    if User.objects.filter(email__iexact=email).exclude(pk=u.pk).exists():
+        raise ActionError('That email address is already in use.')
+    u.username, u.first_name, u.last_name, u.email = username, first, last, email
+    u.college_code = ''                              # university-wide: never bound to one college
+    u.designation = (p.get('desig') or u.designation or 'Assistant Controller of Examinations').strip()[:100]
+    u.department = (p.get('dept') or u.department or 'Examinations').strip()[:100]
+    u.joining_date = pdate(p['joined'], 'Joining date') if p.get('joined') else u.joining_date
+    if p.get('status'):
+        u.is_active = p['status'] == 'Active'
+    u.save()
+    S.audit(user, 'Saved assistant controller', 'Assistant Controllers', u.username, 'All')
+    return {'message': 'Assistant Controller saved.' + (f' Temporary password: {password}' if password else '')}
+
+
+@action('controller_toggle', (SA,))
+def controller_toggle(user, p):
+    global_guard(user, 'Managing an Assistant Controller account')
+    u = get(User, pk=p['pk'], role=AC)
+    u.is_active = not u.is_active
+    u.save(update_fields=['is_active'])
+    S.audit(user, f'{"Activated" if u.is_active else "Deactivated"} assistant controller', 'Assistant Controllers',
+            u.username, 'All')
+    return {'message': 'Assistant Controller status updated.'}
+
+
 @action('program_save', (SA,))
 def program_save(user, p):
     req(p, 'id', 'name', 'type', 'disc')
+    global_guard(user, 'Changing a program')
     dt = TYPE_TO_DB.get(p['type'])
     if not dt:
         raise ActionError('Invalid program type.')
@@ -235,6 +366,7 @@ def program_save(user, p):
 @action('session_save', (SA,))
 def session_save(user, p):
     req(p, 'name', 'start', 'end')
+    global_guard(user, 'Changing an academic session')
     sd, ed = pdate(p['start'], 'Start date'), pdate(p['end'], 'End date')
     if sd > ed:
         raise ActionError('End date cannot be earlier than start date.')
@@ -302,7 +434,7 @@ def _assign(user, off, teacher_username):
     off.save()
 
 
-@action('assign_teacher', (CA,))
+@action('assign_teacher', (CA, AC, SA))
 def assign_teacher(user, p):
     off = get_offering(user, p['offering'])
     _assign(user, off, p.get('teacher', ''))
@@ -310,12 +442,12 @@ def assign_teacher(user, p):
     return {'message': 'Teacher assignment updated.'}
 
 
-@action('assign_courses', (CA,))
+@action('assign_courses', (CA, AC, SA))
 def assign_courses(user, p):
     t = get(User, pk=p['teacher_pk'], role=TE)
     own_college(user, t.college_code)
     chosen = set(int(x) for x in p.get('offerings', []))
-    for off in CourseOffering.objects.filter(college__code=user.college_code):
+    for off in CourseOffering.objects.filter(college__code=t.college_code):
         if off.id in chosen:
             _assign(user, off, t.username)
         elif off.teacher_id == t.id:
@@ -324,11 +456,13 @@ def assign_courses(user, p):
     return {'message': 'Courses assigned.'}
 
 
-@action('course_save', (CA,))
+@action('course_save', (CA, AC, SA))
 def course_save(user, p):
+    """Offer (or edit) a course. A college admin works on their own college; a controller works on the
+    ONE affiliated college selected in the portal, so an offering can never leak into another college."""
     req(p, 'code', 'title', 'program', 'sem')
     prog = get(Program, name=p['program'])
-    college = get(College, code=user.college_code)
+    college = acting_college(user)
     if not CollegeProgram.objects.filter(college=college, program=prog, is_active=True).exists():
         raise ActionError(f'{college.name} is not affiliated to offer {prog.name}.')
     sem = Semester.objects.filter(program=prog, number=int(p['sem'])).first()
@@ -344,7 +478,7 @@ def course_save(user, p):
         if course is None:
             course = Course(code=code)
         elif CourseOffering.objects.filter(college=college, course=course).exists():
-            raise ActionError('This course is already offered at your college.')
+            raise ActionError(f'This course is already offered at {college.name}.')
     if Course.objects.filter(code=code).exclude(pk=course.pk).exists():
         raise ActionError(f'Course code {code} already exists.')
     if course.pk and course.course_type != ctype and MarksEntry.objects.filter(
@@ -388,14 +522,14 @@ def course_save(user, p):
 
 
 # ---- Locking -----------------------------------------------------------------------
-@action('lock_set', (SA,))
+@action('lock_set', (SA, AC))
 def lock_set(user, p):
     to_lock = p.get('to') == 'Locked'
     ids = p.get('offerings') or []
     if not ids:
         raise ActionError('Select at least one course.')
     n = 0
-    for off in CourseOffering.objects.filter(id__in=ids).select_related('college', 'course'):
+    for off in offerings_in_scope(user, ids):
         lk = S.ensure_lock(off)
         lk.is_locked, lk.central = to_lock, to_lock
         lk.sched_date, lk.sched_type = None, ''
@@ -405,7 +539,7 @@ def lock_set(user, p):
     return {'message': f'{"Locked" if to_lock else "Unlocked"} {n} course(s).'}
 
 
-@action('lock_schedule', (SA,))
+@action('lock_schedule', (SA, AC))
 def lock_schedule(user, p):
     kind = p.get('type')
     if kind not in ('Lock', 'Unlock'):
@@ -417,7 +551,7 @@ def lock_schedule(user, p):
     if not ids:
         raise ActionError('Select at least one course.')
     n = 0
-    for off in CourseOffering.objects.filter(id__in=ids):
+    for off in offerings_in_scope(user, ids):
         lk = S.ensure_lock(off)
         lk.sched_date, lk.sched_type = d, kind
         lk.save()
@@ -521,10 +655,11 @@ def cutlist_submit(user, p):
             'students': cutlist.entries.count(), 'eligible': cutlist.entries.filter(eligible=True).count()}
 
 
-@action('cutlist_review', (SA,))
+@action('cutlist_review', (SA, AC))
 def cutlist_review(user, p):
     req(p, 'id', 'status')
-    cutlist = get(Cutlist, pk=p['id'])
+    cutlist = get(Cutlist.objects.select_related('college'), pk=p['id'])
+    campus_guard(user, cutlist.college.code)
     if cutlist.status != Cutlist.Status.SUBMITTED:
         raise ActionError('Only submitted cutlists can be reviewed.', 409)
     status = p['status']
@@ -552,7 +687,7 @@ def _result(user, pk):
     return st, rr
 
 
-@action('result_verify', (SA,))
+@action('result_verify', (SA, AC))
 def result_verify(user, p):
     st, rr = _result(user, p['pk'])
     if rr.mismatch:
@@ -564,7 +699,7 @@ def result_verify(user, p):
     return {'message': 'Result verified and released to the student portal.'}
 
 
-@action('result_resolve', (SA,))
+@action('result_resolve', (SA, AC))
 def result_resolve(user, p):
     st, rr = _result(user, p['pk'])
     if not rr.mismatch:
@@ -576,7 +711,7 @@ def result_resolve(user, p):
     return {'message': 'Mismatch resolved and result released to the student portal.'}
 
 
-@action('result_modify', (SA, CA))
+@action('result_modify', (SA, AC, CA))
 def result_modify(user, p):
     st, rr = _result(user, p['pk'])
     if p.get('notif') not in RESULT_STATES:
@@ -606,7 +741,7 @@ def result_request(user, p):
     return {'message': 'Request sent to the Controller of Examinations.'}
 
 
-@action('result_request_review', (SA,))
+@action('result_request_review', (SA, AC))
 def result_request_review(user, p):
     req(p, 'request_id', 'decision')
     if p['decision'] not in ('Approved', 'Rejected'):
@@ -615,6 +750,7 @@ def result_request_review(user, p):
         request = ResultModificationRequest.objects.select_related('student', 'student__result').get(pk=p['request_id'])
     except ResultModificationRequest.DoesNotExist:
         raise ActionError('Modification request not found.', 404)
+    campus_guard(user, request.student.college.code)
     if request.status != 'Pending':
         raise ActionError('This modification request has already been reviewed.')
     request.status = p['decision']
@@ -631,7 +767,7 @@ def result_request_review(user, p):
     return {'message': f'Request {p["decision"].lower()}.'}
 
 
-@action('notif_state', (SA,))
+@action('notif_state', (SA, AC))
 def notif_state(user, p):
     st, rr = _result(user, p['pk'])
     if p.get('state') not in ('Not Notified', 'Provisional', 'Final Notified'):
@@ -649,7 +785,7 @@ def _serial(prefix, n):
     return f'{prefix}-{date.today().year}-{n:05d}'
 
 
-@action('roll_slip_issue', (SA,))
+@action('roll_slip_issue', (SA, AC))
 def roll_slip_issue(user, p):
     st = get_student(user, p['pk'])
     eligibility = S.slip_info(st)
@@ -716,7 +852,7 @@ def roll_slip_issue(user, p):
             'serial': slip.serial, 'id': slip.pk}
 
 
-@action('roll_slip_issue_bulk', (SA,))
+@action('roll_slip_issue_bulk', (SA, AC))
 def roll_slip_issue_bulk(user, p):
     """Issue slips to all eligible students in one college/program/semester cohort."""
     ids = p.get('students')
@@ -732,6 +868,7 @@ def roll_slip_issue_bulk(user, p):
     if len(students) != len(ids):
         raise ActionError('One or more selected students could not be found.')
     first = students[0]
+    campus_guard(user, first.college.code)
     cohort = (first.college_id, first.program_id, first.current_semester_id)
     if any((st.college_id, st.program_id, st.current_semester_id) != cohort for st in students):
         raise ActionError('A batch must contain students from one college, program, and semester.')
@@ -811,7 +948,7 @@ def roll_slip_issue_bulk(user, p):
     return {'message': f'Roll number slips issued or updated for {len(students)} eligible students.',
             'count': len(students)}
 
-@action('dmc_generate', (SA,))
+@action('dmc_generate', (SA, AC))
 def dmc_generate(user, p):
     st = get_student(user, p['pk'])
     label = p.get('label', 'Original')
@@ -825,7 +962,7 @@ def dmc_generate(user, p):
     return {'message': 'DMC generated.'}
 
 
-@action('dmc_advance', (SA,))
+@action('dmc_advance', (SA, AC))
 def dmc_advance(user, p):
     st = get_student(user, p['pk'])
     d = get(DMC, student=st)
@@ -838,7 +975,7 @@ def dmc_advance(user, p):
     return {'message': 'Status updated.'}
 
 
-@action('dmc_print', (SA,))
+@action('dmc_print', (SA, AC))
 def dmc_print(user, p):
     st = get_student(user, p['pk'])
     d = get(DMC, student=st)
@@ -849,7 +986,7 @@ def dmc_print(user, p):
     return {'message': 'DMC printed.'}
 
 
-@action('transcript_issue', (SA,))
+@action('transcript_issue', (SA, AC))
 def transcript_issue(user, p):
     st = get_student(user, p['pk'])
     if p.get('issue') not in ('Original', 'Duplicate', 'Revised'):
@@ -862,7 +999,7 @@ def transcript_issue(user, p):
     return {'message': f'{p["issue"]} transcript prepared.'}
 
 
-@action('degree_print', (SA,))
+@action('degree_print', (SA, AC))
 def degree_print(user, p):
     st = get_student(user, p['pk'])
     if not S.degree_eligible(st):
@@ -875,24 +1012,26 @@ def degree_print(user, p):
     return {'message': 'Degree marked as printed.'}
 
 
-@action('penalty_verify', (SA,))
+@action('penalty_verify', (SA, AC))
 def penalty_verify(user, p):
     pen = get(Penalty.objects.select_related('student__college'), pk=p['id'])
+    campus_guard(user, pen.student.college.code)
     pen.compliant = True
     pen.save()
     S.audit(user, 'Verified penalty compliance', 'Penalty Verification', pen.student.roll_number, pen.student.college.code)
     return {'message': 'Compliance verified.'}
 
 
-@action('penalty_set', (SA,))
+@action('penalty_set', (SA, AC))
 def penalty_set(user, p):
     st = get(StudentProfile.objects.select_related('college'), pk=p['student'])
+    campus_guard(user, st.college.code)
     status = p.get('status', 'Imposed')
     if status not in ('Imposed', 'Paid', 'Waived'):
         raise ActionError('Invalid penalty status.')
     req(p, 'details')
     if p.get('id'):
-        pen = get(Penalty, pk=p['id'])
+        pen = get(Penalty, pk=p['id'], student=st)
     else:
         pen = Penalty(student=st)
     pen.details, pen.status = p['details'], status
@@ -934,6 +1073,7 @@ def fee_save(user, p):
 def fee_deadline(user, p):
     d = get(FeeDeadline.objects.select_related('college'), college__name=p['college'],
             program_type=p['ptype'], category=p['cat'])
+    campus_guard(user, d.college.code)
     nd = pdate(p.get('date'), 'New deadline')
     if nd < S.today():
         raise ActionError('The new deadline cannot be in the past.')
@@ -1033,6 +1173,7 @@ def challan_submit_payment(user, p):
 def challan_verify_payment(user, p):
     req(p, 'id', 'status')
     challan = get(StudentChallan.objects.select_related('student__college'), pk=p['id'])
+    campus_guard(user, challan.student.college.code)
     status = p['status']
     if status not in ('Paid', 'Unpaid', 'Waived'):
         raise ActionError('Verification status must be Paid, Unpaid, or Waived.')
@@ -1063,7 +1204,7 @@ def transcript_request(user, p):
     return {'message': 'Transcript request submitted.'}
 
 
-@action('profile_email', (SA, CA, TE, ST))
+@action('profile_email', (SA, AC, CA, TE, ST))
 def profile_email(user, p, request=None):
     req(p, 'email')
     from apps.accounts.email_verification import EmailAddressError, validate_google_email
@@ -1081,8 +1222,8 @@ def profile_email(user, p, request=None):
     return {'message': 'Email updated. Gmail address format was checked; the specific inbox was not verified.'}
 
 
-# ---- Campus / college selection (university admin works inside ONE affiliated college) ----------
-@action('campus_select', (SA,))
+# ---- Campus / college selection (Controller and Assistant Controller work inside ONE affiliated college) --
+@action('campus_select', (SA, AC))
 def campus_select(user, p, request=None):
     code = str(p.get('code') or '').strip().upper()
     if code:
@@ -1097,6 +1238,7 @@ def campus_select(user, p, request=None):
 @action('faculty_save', (SA,))
 def faculty_save(user, p):
     req(p, 'name', 'code')
+    global_guard(user, 'Changing a faculty')
     code = p['code'].strip().upper()
     f = get(Faculty, pk=p['pk']) if p.get('pk') else Faculty()
     if Faculty.objects.filter(code__iexact=code).exclude(pk=f.pk).exists():
@@ -1109,6 +1251,7 @@ def faculty_save(user, p):
 
 @action('faculty_toggle', (SA,))
 def faculty_toggle(user, p):
+    global_guard(user, 'Changing a faculty')
     f = get(Faculty, pk=p['pk'])
     f.is_active = not f.is_active
     f.save()
@@ -1119,6 +1262,7 @@ def faculty_toggle(user, p):
 @action('department_save', (SA,))
 def department_save(user, p):
     req(p, 'name', 'code', 'faculty')
+    global_guard(user, 'Changing a department')
     code = p['code'].strip().upper()
     d = get(Department, pk=p['pk']) if p.get('pk') else Department()
     if Department.objects.filter(code__iexact=code).exclude(pk=d.pk).exists():
@@ -1133,6 +1277,7 @@ def department_save(user, p):
 
 @action('department_toggle', (SA,))
 def department_toggle(user, p):
+    global_guard(user, 'Changing a department')
     d = get(Department, pk=p['pk'])
     d.is_active = not d.is_active
     d.save()
@@ -1249,18 +1394,20 @@ def admission_admit(user, p):
 
 
 # ---- Notice board --------------------------------------------------------------------------------
-@action('notice_save', (SA, CA))
+@action('notice_save', (SA, AC, CA))
 def notice_save(user, p):
     req(p, 'title', 'body')
     aud = {'Everyone': 'ALL', 'College admins & teachers': 'STAFF', 'Students': 'STUDENTS'}.get(p.get('audience'), 'ALL')
     if user.role == CA:
         college = get(College, code=user.college_code)
     else:
-        college = get(College, code=p['college']) if p.get('college') else None
+        college = uni_college(user, p.get('college'))
     if p.get('id'):
-        n = get(Notice, pk=p['id'])
+        n = get(Notice.objects.select_related('college'), pk=p['id'])
         if user.role == CA and n.college_id != college.id:
             raise ActionError('You can only edit your own college notices.', 403)
+        if user.role in UNI:
+            scope_guard(user, n.college.code if n.college_id else '', 'Editing a university-wide notice')
     else:
         n = Notice(posted_by=user)
     n.college, n.title, n.body, n.audience = college, p['title'].strip(), p['body'].strip(), aud
@@ -1270,11 +1417,13 @@ def notice_save(user, p):
     return {'message': 'Notice published.'}
 
 
-@action('notice_toggle', (SA, CA))
+@action('notice_toggle', (SA, AC, CA))
 def notice_toggle(user, p):
-    n = get(Notice, pk=p['id'])
+    n = get(Notice.objects.select_related('college'), pk=p['id'])
     if user.role == CA and (n.college_id is None or n.college.code != user.college_code):
         raise ActionError('You can only manage your own college notices.', 403)
+    if user.role in UNI:
+        scope_guard(user, n.college.code if n.college_id else '', 'Publishing or unpublishing a university-wide notice')
     n.is_published = not n.is_published
     n.save()
     S.audit(user, f'{"Published" if n.is_published else "Unpublished"} notice', 'Notice Board', n.title[:60])
@@ -1285,7 +1434,8 @@ def notice_toggle(user, p):
 def seats_save(user, p):
     """Approved intake for one college/program affiliation. College admins may only set their own college."""
     req(p, 'progId')
-    code = user.college_code if user.role == CA else (p.get('college') or '')
+    code = user.college_code if user.role == CA else (p.get('college') or campus_of(user))
+    campus_guard(user, code)
     cp = get(CollegeProgram, college__code=code, program__code=p['progId'])
     try:
         n = int(p.get('seats') or 0)
@@ -1337,8 +1487,10 @@ def customfield_save(user, p):
     choices = ','.join(c.strip() for c in str(p.get('choices') or '').split(',') if c.strip())
     if p['kind'] == 'CHOICE' and not choices:
         raise ActionError('A choice field needs at least one option.')
-    college = get(College, code=user.college_code) if user.role == CA else (get(College, code=p['college']) if p.get('college') else None)
-    f = get(CustomField, pk=p['id']) if p.get('id') else CustomField()
+    college = get(College, code=user.college_code) if user.role == CA else uni_college(user, p.get('college'))
+    f = get(CustomField.objects.select_related('college'), pk=p['id']) if p.get('id') else CustomField()
+    if f.pk and user.role in UNI:
+        scope_guard(user, f.college.code if f.college_id else '', 'Editing a university-wide custom field')
     if CustomField.objects.filter(entity=p['entity'], label__iexact=p['label'].strip(), college=college).exclude(pk=f.pk).exists():
         raise ActionError(f'A {p["entity"].lower()} field called "{p["label"].strip()}" already exists here.')
     if f.pk and user.role == CA and f.college_id != college.id:
@@ -1352,9 +1504,11 @@ def customfield_save(user, p):
 
 @action('customfield_toggle', (SA, CA))
 def customfield_toggle(user, p):
-    f = get(CustomField, pk=p['id'])
+    f = get(CustomField.objects.select_related('college'), pk=p['id'])
     if user.role == CA and (f.college_id is None or f.college.code != user.college_code):
         raise ActionError('You can only manage your own college fields.', 403)
+    if user.role in UNI:
+        scope_guard(user, f.college.code if f.college_id else '', 'Changing a university-wide custom field')
     f.is_active = not f.is_active
     f.save(update_fields=['is_active'])
     S.audit(user, f'{"Activated" if f.is_active else "Deactivated"} custom field', 'Custom Fields', f.label)
@@ -1373,8 +1527,7 @@ def customvalues_save(user, p):
         code = rec.college_code
     else:
         raise ActionError('Invalid entity.')
-    if user.role == CA:
-        own_college(user, code)
+    own_college(user, code)
     defs = CustomField.objects.filter(entity=ent, is_active=True).filter(models_Q(college__isnull=True) | models_Q(college__code=code))
     vals, out = p.get('values') or {}, dict(rec.custom_data or {})
     for f in defs:
@@ -1427,17 +1580,19 @@ def admission_doc_delete(user, p):
 
 
 # ---- Notice attachments / read receipts ---------------------------------------------------------
-@action('notice_attach_delete', (SA, CA))
+@action('notice_attach_delete', (SA, AC, CA))
 def notice_attach_delete(user, p):
     a = get(NoticeAttachment.objects.select_related('notice__college'), pk=p['id'])
     if user.role == CA and (a.notice.college_id is None or a.notice.college.code != user.college_code):
         raise ActionError('You can only manage your own college notices.', 403)
+    if user.role in UNI:
+        scope_guard(user, a.notice.college.code if a.notice.college_id else '', 'Removing a university-wide notice attachment')
     a.file.delete(save=False)
     a.delete()
     return {'message': 'Attachment removed.'}
 
 
-@action('notice_read', (SA, CA, TE, ST))
+@action('notice_read', (SA, AC, CA, TE, ST))
 def notice_read(user, p):
     """Mark notices as read. Only notices this user is actually allowed to see are recorded."""
     from apps.exams import bootstrap

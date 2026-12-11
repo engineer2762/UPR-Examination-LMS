@@ -36,11 +36,11 @@ U.printChallan=function(a){U.print('<div style="font-family:Arial;padding:24px;m
 
 /* ---------- Notice Board with attachments and read receipts ---------- */
 P.noticeBoard=function(){
- var manage=ROLE==='super_admin'||ROLE==='college_admin',sa=ROLE==='super_admin',
+ var uni=ROLE==='super_admin'||ROLE==='assistant_controller',manage=uni||ROLE==='college_admin',sa=uni,camp=U.getCampus(),
  fields=[{k:'title',l:'Title',req:1,w:12},{k:'body',l:'Notice',type:'textarea',req:1,w:12},{k:'audience',l:'Audience',type:'select',o:['Everyone','College admins & teachers','Students']},{k:'expires',l:'Expires On (optional)',type:'date'}]
   .concat(sa?[{k:'college',l:'College (blank = all)',type:'select',o:[''].concat(D.colleges.map(function(c){return c.code}))}]:[]);
  var host=U.$('#T1');
- function canEdit(n){return sa||n.collegeId===ME.college}
+ function canEdit(n){return sa?(!camp||n.collegeId===camp.id):n.collegeId===ME.college}
  function draw(){host.innerHTML=D.notices.length?D.notices.map(function(n){
   var att=n.attach.length?'<div class="mt-2">'+n.attach.map(function(a){return '<span class="d-inline-block me-2"><a href="/api/notices/attachment/'+a.id+'/"><i class="bi bi-paperclip"></i>'+esc(a.name)+'</a> <small class="text-muted">'+size(a.size)+'</small>'+(manage&&canEdit(n)?' <a href="#" class="text-danger" data-rm="'+a.id+'" title="Remove">&times;</a>':'')+'</span>'}).join('')+'</div>':'';
   return '<div class="card mb-2"><div class="card-body"><div class="d-flex justify-content-between flex-wrap gap-2"><h6 class="mb-1">'+esc(n.title)+(manage||n.read?'':' <span class="badge text-bg-primary">New</span>')+(n.published?'':' <span class="badge text-bg-secondary">Unpublished</span>')+(n.expires?' <span class="badge text-bg-light border">Expires '+esc(n.expires)+'</span>':'')+'</h6><span class="small text-muted">'+esc(n.date)+' · '+esc(n.college)+' · '+esc(n.audience)+'</span></div><div style="white-space:pre-wrap">'+esc(n.body)+'</div>'+att+

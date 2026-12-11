@@ -29,6 +29,28 @@ P.saDashboard=function(){var cs=D.courses,sem=D.semRows(),camp=U.getCampus();
  U.table({el:'#T2',rows:D.audit.slice(0,8),pageSize:8,cols:[{t:'Date',f:function(r){return r.when.slice(0,10)}},{t:'User',k:'user'},{t:'College',k:'college'},{t:'Activity',k:'activity'},{t:'Module',k:'module'},{t:'Status',k:'status',badge:1}]});
  U.html('#quick',U.quick([['Cut Lists','list-check','cutlists.html'],['Semester Lock/Unlock','lock','marks_control.html#lock'],['Result Verification','patch-check','results.html'],['Degree Printing','mortarboard','degrees.html'],['DMC Management','file-earmark-text','dmc.html']]))};
 
+/* Assistant Controller (Examinations): exam-management dashboard. No audit, fee or admission tiles. */
+P.acDashboard=function(){var camp=U.getCampus(),cs=camp?D.courses.filter(function(c){return c.college===camp.id}):D.courses,
+ st=camp?D.students.filter(function(s){return s.collegeId===camp.id}):D.students;
+ var h=tiles([
+  {t:'Offer Courses',v:cs.length,i:'journal-plus',c:'blue',h:'courses.html'},
+  {t:'Marks Pending',v:cnt(cs,function(c){return D.marksStatus(c)==='Draft'}),i:'pencil-square',c:'cyan',h:'marks_control.html#status'},
+  {t:'Locked Courses',v:cnt(cs,function(c){return c.lock==='Locked'}),i:'lock',c:'pink',h:'marks_control.html#lock'},
+  {t:'Result Verification',i:'patch-check',c:'purple',h:'results.html'},
+  {t:'Award Lists',i:'award',c:'sky',h:'award_lists.html'},
+  {t:'Result Notifications',i:'bell',c:'blue',h:'notifications.html'},
+  {t:'Cut Lists',i:'list-check',c:'cyan',h:'cutlists.html#semester'},
+  {t:'Students',v:st.length,i:'people',c:'purple',h:'roll_number_slips.html'},
+  {t:'DMC Management',i:'file-earmark-text',c:'pink',h:'dmc.html'},
+  {t:'Transcripts',i:'file-earmark-ruled',c:'sky',h:'transcripts.html#mphil'},
+  {t:'Degree Printing',i:'mortarboard',c:'blue',h:'degrees.html'},
+  {t:'Penalty Verification',i:'exclamation-octagon',c:'cyan',h:'penalties.html'}]);
+ U.html('#cards',(camp?'<div class="alert alert-info py-2 small">Working college: <b>'+esc(camp.name)+'</b> — every change you make applies to this college only. <a href="campuses.html" class="ms-2">Change</a></div>':'<div class="alert alert-warning py-2 small">Showing all affiliated colleges. <a href="campuses.html">Select an Affiliated College</a> to offer courses or to work inside one college.</div>')+h+assigned());
+ wireAssigned(cs);
+ U.table({el:'#T1',rows:D.colleges,pageSize:6,cols:[{t:'College',k:'name'},{t:'Courses Offered',f:function(c){return cnt(D.courses,function(x){return x.college===c.id})}},
+  {t:'Marks Submission Status',f:function(c){var l=D.courses.filter(function(x){return x.college===c.id});return l.length?chip(cnt(l,function(x){return D.marksStatus(x)!=='Draft'}),l.length):'—'}},{t:'Status',k:'status',badge:1}]});
+ U.html('#quick',U.quick([['Offer Courses','journal-plus','courses.html'],['Semester Lock/Unlock','lock','marks_control.html#lock'],['Result Verification','patch-check','results.html'],['Cut Lists','list-check','cutlists.html#semester'],['DMC Management','file-earmark-text','dmc.html']]))};
+
 P.caDashboard=function(){var cs=D.courses.filter(function(c){return c.college===ME.college}),st=D.students.filter(function(s){return s.collegeId===ME.college}),fe=D.fees.filter(function(f){return f.collegeId===ME.college});
  U.html('#cards',tiles([
   {t:'Students',v:st.length,i:'people',c:'blue',h:'students.html'},
@@ -43,8 +65,7 @@ P.caDashboard=function(){var cs=D.courses.filter(function(c){return c.college===
   {t:'Locked Courses',v:cnt(cs,function(c){return c.lock==='Locked'}),i:'lock',c:'pink',h:'lock_unlock.html'}])+assigned());
  wireAssigned(cs);
  U.table({el:'#T1',rows:cs,pageSize:8,cols:[{t:'Teacher',k:'teacherName'},{t:'Course',f:function(c){return esc(c.code+' — '+c.title)}},{t:'Semester',k:'sem'},{t:'Marks Status',f:function(c){return B(D.marksStatus(c))}},{t:'Last Submission',k:'last'}]});
- var code=D.college(ME.college).code;
- U.table({el:'#T3',rows:D.audit.filter(function(a){return a.college===code}),pageSize:6,cols:[{t:'Date',f:function(r){return r.when.slice(0,10)}},{t:'User',k:'user'},{t:'Activity',k:'activity'},{t:'Status',k:'status',badge:1}]});
+ /* the audit trail is for the Super Admin (Controller) only: no activity table on the college dashboard */
  U.html('#quick',U.quick([['Students','people','students.html'],['Teachers','person-badge','teachers.html'],['Courses','book','courses.html'],['Marks Monitoring','pencil-square','marks_monitoring.html'],['Cut Lists','list-check','cutlists.html'],['Fee Records','cash-coin','fee_records.html']]))};
 
 P.tDashboard=function(){var cs=D.courses.filter(function(c){return c.teacher===ME.teacher}).map(function(c){return Object.assign({},c,{n:D.studentsOf(c).length,ms:D.marksStatus(c)})});

@@ -114,3 +114,21 @@ def student_required(view_func):
 
         return view_func(request, *args, **kwargs)
     return _wrapped_view
+
+
+def assistant_controller_required(view_func):
+    """
+    Restricts access strictly to Assistant Controller (Examinations) portal users.
+    """
+    @wraps(view_func)
+    def _wrapped_view(request, *args, **kwargs):
+        if not request.user.is_authenticated:
+            return redirect_to_login(request.get_full_path(), login_url='accounts:login')
+
+        if not request.user.is_assistant_controller:
+            raise PermissionDenied(
+                "Access Denied: Assistant Controller credentials required."
+            )
+
+        return view_func(request, *args, **kwargs)
+    return _wrapped_view

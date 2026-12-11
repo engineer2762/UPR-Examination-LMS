@@ -1,6 +1,6 @@
 /* Result verification, notifications, award lists, PhD notifications */
 (function(){
-var U=window.UPR,D=window.DATA,P=U.pages,esc=U.badge,ME=D.ME;
+var U=window.UPR,D=window.DATA,P=U.pages,esc=U.esc,B=U.badge,ME=D.ME;
 var RS=['Passed','Promoted','Failed','Failed-Passed','Incomplete'];
 
 P.saResults=function(){

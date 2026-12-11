@@ -34,6 +34,7 @@ class EmailOrUsernameModelBackend(ModelBackend):
         requested_portal = ''
         portal_roles = {
             'super_admin': 'UNIVERSITY_ADMIN',
+            'assistant_controller': 'ASSISTANT_CONTROLLER',
             'college_admin': 'COLLEGE_ADMIN',
             'teacher': 'TEACHER',
             'student': 'STUDENT',

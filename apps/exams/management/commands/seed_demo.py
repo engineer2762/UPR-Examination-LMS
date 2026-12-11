@@ -177,6 +177,8 @@ class Command(BaseCommand):
 
         # ---- users
         self.mkuser('controller.upr', 'Controller', 'of Examinations', 'UNIVERSITY_ADMIN', superuser=True)
+        self.mkuser('asst.controller', 'Assistant', 'Controller', 'ASSISTANT_CONTROLLER', active=True,
+                    email='assistant.controller@example.edu.pk', dept='Examinations')
         for u, name, col, active in ADMINS:
             first, last = name.split(' ', 1)
             self.mkuser(u, first, last, 'COLLEGE_ADMIN', college=col, active=active,

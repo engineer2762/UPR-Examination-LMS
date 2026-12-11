@@ -2,6 +2,7 @@
 (function(){
   var ROLES={
     super_admin:{label:'Super Admin',folder:'super_admin'},
+    assistant_controller:{label:'Assistant Controller',folder:'assistant_controller'},
     college_admin:{label:'College Admin',folder:'college_admin'},
     teacher:{label:'Teacher',folder:'teacher'},
     student:{label:'Student',folder:'student'}
@@ -14,12 +15,23 @@
       {t:'Admissions',i:'person-plus',sub:[['Admission Applications','admissions.html']]},
       {t:'Academics',i:'journal-bookmark-fill',sub:[['Faculties','faculties.html'],['Departments','departments.html'],['Department Courses','department_courses.html'],['Programs','administration.html#programs'],['Semesters','administration.html#semesters'],['Academic Sessions','administration.html#sessions'],['Cut Lists','cutlists.html#semester']]},
       {t:'Accounts',i:'wallet2',sub:[['Fee Entries','fees.html'],['Fee Challans','fees.html#student_challans'],['College Fee Schedule','fee_schedule.html'],['Financial Reports','fees.html#reports'],['Penalty Verification','penalties.html']]},
-      {t:'Employees',i:'person',sub:[['All Employees','employees.html'],['College Admins','college_admins.html']]},
+      {t:'Employees',i:'person',sub:[['All Employees','employees.html'],['College Admins','college_admins.html'],['Assistant Controllers','controllers.html']]},
       {t:'Attendance',i:'check2',sub:[['Attendance Monitoring','attendance_monitoring.html'],['Shortage Report','attendance_shortage.html'],['Corrections','attendance_corrections.html']]},
       {t:'Custom Fields',i:'columns-gap',h:'custom_fields.html'},
       {t:'Examination',i:'card-checklist',sub:[['Marks Entry Status','marks_control.html#status'],['Semester Lock / Unlock','marks_control.html#lock'],['Lock Schedule','marks_control.html#schedule'],['Result Verification','results.html'],['Award Lists','award_lists.html'],['Result Notifications','notifications.html'],['PhD Notifications','phd_notifications.html']]},
       {t:'Notice Board',i:'megaphone',h:'notice_board.html'},
       {t:'Reports',i:'person',sub:[['Audit Logs','audit_logs.html']]}
+    ],
+    /* Assistant Controller (Examinations): examination management, offer courses, results and documents.
+       Deliberately has NO Audit Logs, fees, admissions or account-management entries. */
+    assistant_controller:[
+      {t:'Dashboard',i:'house-door',sub:[['Dashboard','dashboard.html']],root:1},
+      {t:'Campuses',i:'building',sub:[['Select Affiliated College','campuses.html']]},
+      {t:'Academics',i:'journal-bookmark-fill',sub:[['Courses (Offer Courses)','courses.html'],['Course Assignments','courses.html#assignments'],['Department Courses','department_courses.html'],['Cut Lists','cutlists.html#semester']]},
+      {t:'Examination',i:'card-checklist',sub:[['Marks Entry Status','marks_control.html#status'],['Semester Lock / Unlock','marks_control.html#lock'],['Lock Schedule','marks_control.html#schedule'],['Result Verification','results.html'],['Award Lists','award_lists.html'],['Result Notifications','notifications.html'],['PhD Notifications','phd_notifications.html'],['Penalty Verification','penalties.html']]},
+      {t:'Documents',i:'person',sub:[['Roll Number Slips','roll_number_slips.html'],['Transcripts','transcripts.html#mphil'],['Detailed Marks Certificate','dmc.html'],['Degree Printing','degrees.html']]},
+      {t:'Attendance',i:'check2',sub:[['Attendance Monitoring','attendance_monitoring.html'],['Shortage Report','attendance_shortage.html']]},
+      {t:'Notice Board',i:'megaphone',h:'notice_board.html'}
     ],
     college_admin:[
       {t:'Dashboard',i:'house-door',sub:[['Dashboard','dashboard.html']],root:1},
@@ -142,7 +154,7 @@
   /* University admin works inside one affiliated college at a time; the choice lives in the Django session (server-side). */
   UPR.getCampus=function(){return (window.DATA&&window.DATA.campus)||null};
   UPR.campusLabel=function(u){var c=UPR.getCampus();
-    if(u.role==='super_admin')return c?c.name:'All Affiliated Colleges';
+    if(u.role==='super_admin'||u.role==='assistant_controller')return c?c.name:'All Affiliated Colleges';
     if(u.role==='college_admin'||u.role==='teacher')return u.college||'Affiliated College';
     return 'Affiliated College Examination & LMS'};
   function buildNavbar(u){

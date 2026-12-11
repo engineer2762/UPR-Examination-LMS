@@ -13,7 +13,8 @@ from django.views.decorators.http import require_GET, require_POST
 from apps.accounts.photos import photo_url
 from apps.exams import actions, bootstrap
 
-ROLE_FOLDER = {'UNIVERSITY_ADMIN': 'super_admin', 'COLLEGE_ADMIN': 'college_admin',
+ROLE_FOLDER = {'UNIVERSITY_ADMIN': 'super_admin', 'ASSISTANT_CONTROLLER': 'assistant_controller',
+               'COLLEGE_ADMIN': 'college_admin',
                'TEACHER': 'teacher', 'STUDENT': 'student'}
 FOLDER_ROLE = {v: k for k, v in ROLE_FOLDER.items()}
 ATTENDANCE_PAGES = {'attendance.html', 'attendance_monitoring.html', 'attendance_records.html',
@@ -55,7 +56,7 @@ def api_export(request, kind):
     """CSV exports. Rows come from bootstrap.build(), so they carry the same role/college scoping as the API."""
     if not request.user.is_authenticated:
         return _unauth()
-    if request.user.role not in ('UNIVERSITY_ADMIN', 'COLLEGE_ADMIN'):
+    if request.user.role not in ('UNIVERSITY_ADMIN', 'ASSISTANT_CONTROLLER', 'COLLEGE_ADMIN'):
         raise PermissionDenied
     d = bootstrap.build(request.user, request.session.get('upr_campus', ''))
     if kind == 'admissions':

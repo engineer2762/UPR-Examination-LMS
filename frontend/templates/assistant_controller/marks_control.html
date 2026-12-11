@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sessional Marks Control | UPR Examination &amp; LMS</title>
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+<link href="../../assets/css/style.css" rel="stylesheet">
+<link href="../../assets/css/forms.css" rel="stylesheet">
+<link href="../../assets/css/print.css" rel="stylesheet" media="print">
+</head>
+<body data-root="../../" data-role="assistant_controller">
+<div id="app-navbar"></div>
+<aside id="app-sidebar"></aside>
+<main class="upr-main">
+  <nav aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="dashboard.html">Home</a></li><li class="breadcrumb-item">Sessional Marks</li><li class="breadcrumb-item active">Sessional Marks Control</li></ol></nav>
+  <h1 class="page-title">Sessional Marks Control</h1>
+  <p class="page-desc">Central marks entry status, semester lock / unlock and lock schedule across affiliated colleges.</p>
+<div class="alert alert-warning"><i class="bi bi-shield-lock me-2"></i><b>Central control:</b> Controller-level lock / unlock actions take precedence over college-level controls. A centrally locked course cannot be unlocked by a College Admin or edited by a Teacher.</div><ul class="nav nav-tabs" id="pageTabs"><li class="nav-item"><a class="nav-link" data-tab="status" href="#status">Marks Entry Status</a></li><li class="nav-item"><a class="nav-link" data-tab="lock" href="#lock">Semester Lock / Unlock</a></li><li class="nav-item"><a class="nav-link" data-tab="schedule" href="#schedule">Lock Schedule</a></li></ul><p class="small text-muted" id="tabHint"></p><form id="F1" class="card filter-card mb-3" onsubmit="return false"><div class="card-header py-2"><i class="bi bi-funnel"></i>Selection</div><div class="card-body py-2"><div class="row g-2 align-items-end"><div class="col-12 col-md-6 col-lg-3"><label class="form-label">Search</label><input type="search" class="form-control form-control-sm" data-search placeholder="College, course..."></div><div class="col-6 col-md-3 col-lg-2"><label class="form-label">Program</label><select class="form-select form-select-sm" data-filter="program"><option value="">All</option></select></div><div class="col-6 col-md-3 col-lg-2"><label class="form-label">Academic Session</label><select class="form-select form-select-sm" data-filter="session"><option value="">All</option></select></div><div class="col-6 col-md-3 col-lg-2"><label class="form-label">Semester</label><select class="form-select form-select-sm" data-filter="sem"><option value="">All</option></select></div><div class="col-6 col-md-3 col-lg-2"><label class="form-label">College</label><select class="form-select form-select-sm" data-filter="college"><option value="">All</option></select></div><div class="col-6 col-md-3 col-lg-2"><label class="form-label">Course</label><select class="form-select form-select-sm" data-filter="course"><option value="">All</option></select></div><div class="col-6 col-md-3 col-lg-2"><label class="form-label">Marks Entry Status</label><select class="form-select form-select-sm" data-filter="ms"><option value="">All</option></select></div><div class="col-auto"><button type="button" class="btn btn-sm btn-light border" data-reset><i class="bi bi-arrow-counterclockwise me-1"></i>Reset</button></div></div></div></form><div class="tab-x" data-tab="lock"><div class="card mb-3 border-danger"><div class="card-header"><i class="bi bi-lock"></i>Bulk Lock / Unlock Panel</div><div class="card-body"><div id="selInfo" class="mb-3"></div><div class="d-flex gap-2 flex-wrap"><button type="button" class="btn btn-sm btn-danger" id="bulkLock" ><i class="bi bi-lock me-1"></i>Bulk Lock</button><button type="button" class="btn btn-sm btn-success" id="bulkUnlock" ><i class="bi bi-unlock me-1"></i>Bulk Unlock</button></div><p class="small text-muted mt-2 mb-0">Tick colleges / courses in the status table below (use the header checkbox to select all filtered rows), then lock or unlock.</p></div></div></div><div class="tab-x" data-tab="schedule"><div class="card mb-3 border-info"><div class="card-header"><i class="bi bi-calendar-check"></i>Schedule Lock / Unlock</div><div class="card-body"><div class="d-flex gap-2 flex-wrap"><button type="button" class="btn btn-sm btn-warning" id="schedLock" ><i class="bi bi-calendar-plus me-1"></i>Schedule Lock</button><button type="button" class="btn btn-sm btn-info" id="schedUnlock" ><i class="bi bi-calendar-check me-1"></i>Schedule Unlock</button></div><p class="small text-muted mt-2 mb-0">Select courses in the table below, then schedule a future lock or unlock date.</p></div></div></div><div class="card mb-3 "><div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2"><span><i class="bi bi-table"></i>Status Table</span><span class="d-flex gap-1 flex-wrap"></span></div><div class="card-body" id="T1"></div></div>
+</main>
+<footer id="app-footer"></footer>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="../../assets/js/main.js"></script>
+<script src="../../assets/js/data.js"></script>
+<script src="../../assets/js/components.js"></script>
+<script src="../../assets/js/documents.js"></script>
+<script src="../../assets/js/lock_control.js"></script>
+<script>UPR.pages.saMarks()</script>
+</body>
+</html>
