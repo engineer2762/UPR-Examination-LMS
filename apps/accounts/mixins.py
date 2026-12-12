@@ -46,13 +46,6 @@ class UniversityAdminRequiredMixin(RoleRequiredMixin):
         return response
 
 
-class AssistantControllerRequiredMixin(RoleRequiredMixin):
-    """
-    CBV mixin restricting access to Assistant Controller (Examinations) portal users.
-    """
-    allowed_roles = (Role.ASSISTANT_CONTROLLER,)
-
-
 class CollegeAdminRequiredMixin(RoleRequiredMixin):
     """
     CBV mixin restricting access to College Admin portal users.
@@ -93,8 +86,8 @@ class CollegeDataIsolationMixin:
         if not user.is_authenticated:
             return qs.none()
 
-        # University Admin and Assistant Controller see all records
-        if user.is_university_level:
+        # University Admin sees all records
+        if user.is_university_admin:
             return qs
 
         # College Admin is strictly isolated to their own college_code
@@ -112,7 +105,7 @@ class CollegeDataIsolationMixin:
         Validates that a single object belongs to the user's assigned college.
         """
         user = self.request.user
-        if user.is_university_level:
+        if user.is_university_admin:
             return True
 
         if user.is_college_admin:

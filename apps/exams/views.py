@@ -13,8 +13,7 @@ from django.views.decorators.http import require_GET, require_POST
 from apps.accounts.photos import photo_url
 from apps.exams import actions, bootstrap
 
-ROLE_FOLDER = {'UNIVERSITY_ADMIN': 'super_admin', 'ASSISTANT_CONTROLLER': 'assistant_controller',
-               'COLLEGE_ADMIN': 'college_admin',
+ROLE_FOLDER = {'UNIVERSITY_ADMIN': 'super_admin', 'COLLEGE_ADMIN': 'college_admin',
                'TEACHER': 'teacher', 'STUDENT': 'student'}
 FOLDER_ROLE = {v: k for k, v in ROLE_FOLDER.items()}
 ATTENDANCE_PAGES = {'attendance.html', 'attendance_monitoring.html', 'attendance_records.html',
@@ -31,9 +30,16 @@ def api_me(request):
     u = request.user
     if not u.is_authenticated:
         return _unauth()
+    from apps.academics.models import College
+    camp = request.session.get('upr_campus', '') if u.role == 'UNIVERSITY_ADMIN' else ''
+    code = u.college_code or camp
+    cname = College.objects.filter(code=code).values_list('name', flat=True).first() if code else ''
+    if u.role == 'STUDENT' and not cname:
+        sp = getattr(u, 'student_profile', None)
+        cname = sp.college.name if sp else ''
     return JsonResponse({'authenticated': True, 'username': u.username, 'role': u.role,
                          'folder': ROLE_FOLDER.get(u.role, ''), 'name': u.get_full_name() or u.username,
-                         'college': u.college_code, 'email': u.email,
+                         'college': u.college_code, 'collegeName': cname, 'email': u.email,
                          'photo': photo_url(u),
                          'email_verified': u.email_verified})
 
@@ -56,7 +62,7 @@ def api_export(request, kind):
     """CSV exports. Rows come from bootstrap.build(), so they carry the same role/college scoping as the API."""
     if not request.user.is_authenticated:
         return _unauth()
-    if request.user.role not in ('UNIVERSITY_ADMIN', 'ASSISTANT_CONTROLLER', 'COLLEGE_ADMIN'):
+    if request.user.role not in ('UNIVERSITY_ADMIN', 'COLLEGE_ADMIN'):
         raise PermissionDenied
     d = bootstrap.build(request.user, request.session.get('upr_campus', ''))
     if kind == 'admissions':

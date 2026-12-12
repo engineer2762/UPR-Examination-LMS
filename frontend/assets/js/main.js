@@ -2,60 +2,60 @@
 (function(){
   var ROLES={
     super_admin:{label:'Super Admin',folder:'super_admin'},
-    assistant_controller:{label:'Assistant Controller',folder:'assistant_controller'},
     college_admin:{label:'College Admin',folder:'college_admin'},
     teacher:{label:'Teacher',folder:'teacher'},
     student:{label:'Student',folder:'student'}
   };
+
+  /* Menu of the main LMS (lms.upr.edu.pk) for the university admin (working inside a chosen college) and the college admin.
+     Entries after the 'More tools' heading are the examination / university tools that are not part of the main-LMS menu. */
+  function lmsMenu(sa){
+    var f=function(ca,su){return sa?su:ca},H=function(t){return [t,'']};
+    return [
+      {t:'Dashboard',i:'house-door',sub:[['Dashboard','dashboard.html']],root:1},
+      {t:'Students',i:'person',sub:[['Students','students.html'],['Add New Students','/students/create/'],['University Registration','university_registration.html'],['Course Registration(UGS)','course_registration.html'],
+        ['Strength Report (Program Wise)','strength_program.html'],['Strength Report (Session Wise)','strength_session.html'],['AFC Student Strength Report','afc_strength.html'],
+        ['Register Courses for students','register_courses.html'],['Student Card','student_cards.html'],['Bulk Update','students_bulk_update.html']]
+        .concat(sa?[H('More tools'),['Roll Number Slips','roll_number_slips.html'],['Detailed Marks Certificate','dmc.html'],['Transcripts','transcripts.html#mphil'],['Degree Printing','degrees.html']]:[H('More tools'),['Roll Number Slips','roll_number_slips.html']])},
+      {t:'Admissions',i:'person-plus',sub:[['Candidates','admissions.html'],['Admission Report','admission_report.html'],['Entry Test','entry_test.html'],['Update Fee/Eligibility','admission_fee_eligibility.html'],
+        ['Merit List','merit_list.html'],['New Admission Challan','admission_challan.html'],['Fee Entries',f('fee_records.html','fees.html')],['Student Categories','student_categories.html'],['Bulk Update','admissions_bulk_update.html']]},
+      {t:'Academics',i:'journal-bookmark-fill',sub:[['Faculties','faculties.html'],['Departments','departments.html'],['Programme','programmes.html'],['Assign Courses',f('courses.html#assignments','offered_courses.html#assign')],
+        ['Sessions','sessions.html'],['Offer Courses',f('courses.html','offered_courses.html')],['Offered Courses Report','offered_courses_report.html'],['Enrollment Report','enrollment_report.html'],
+        ['Enrollment Applications','enrollment_applications.html'],['Enrollment Applications Report','enrollment_applications_report.html'],['Workload Report','workload_report.html']]
+        .concat([H('More tools'),['Department Courses','department_courses.html'],['Semesters',f('semesters.html','administration.html#semesters')],['Cut Lists','cutlists.html#semester']])
+        .concat(sa?[['Select College (Campuses)','campuses.html'],['Manage Colleges','colleges.html'],['Affiliated Programs','administration.html#programs']]:[])},
+      {t:'Accounts',i:'wallet2',sub:[['Challans',f('fee_records.html#student_challans','fees.html#student_challans')],['Fee Management','fee_management.html'],['Fee Reports','fee_reports.html'],['Income Reports','income_reports.html'],
+        ['Fee Structure','fee_structure.html'],['Feeheads','feeheads.html']]
+        .concat(sa?[H('More tools'),['College Fee Schedule','fee_schedule.html'],['Financial Reports','fees.html#reports'],['Penalty Verification','penalties.html']]:[H('More tools'),['Submission Status','fee_records.html#status']])},
+      {t:'Employees',i:'person',sub:[['Employees',f('teachers.html','employees.html')],['Add Employee',f('teachers.html#add','college_admins.html#add')]]
+        .concat(sa?[H('More tools'),['College Admins','college_admins.html']]:[H('More tools'),['Assign Teachers','teachers.html#assign']])},
+      {t:'Attendance',i:'check2',sub:[['Attendance','attendance_monitoring.html'],['Attendance Report','attendance_report.html'],H('More tools'),['Shortage Report','attendance_shortage.html'],['Corrections','attendance_corrections.html']]},
+      {t:'Examination',i:'card-checklist',sub:[['Degree Programme Assessment','degree_assessment.html'],['Assessment','assessment.html'],['Results','results.html'],['Rooms','rooms.html'],['Datesheet','datesheet.html'],
+        ['Promotion Rules','promotion_rules.html'],['Convocation/Degree Applications','degree_applications.html']]
+        .concat(sa?[H('More tools'),['Marks Entry Status','marks_control.html#status'],['Semester Lock / Unlock','marks_control.html#lock'],['Lock Schedule','marks_control.html#schedule'],['Award Lists','award_lists.html'],['Result Notifications','notifications.html'],['PhD Notifications','phd_notifications.html']]
+          :[H('More tools'),['Marks Entry Status','marks_monitoring.html#status'],['Marks Monitoring','marks_monitoring.html'],['Semester Lock / Unlock','lock_unlock.html'],['Award Lists','results.html#awardlists']])},
+      {t:'Custom Fields',i:'columns-gap',sub:[['Custom Fields','custom_fields.html']]},
+      {t:'Notice Board',i:'megaphone',sub:[['Notice Board','notice_board.html']]},
+      {t:'Reports',i:'person',sub:[['Student Strength Report (Program Wise)','strength_program.html'],['Student Strength Report (Session Wise)','strength_session.html'],['AFC Student Strength Report','afc_strength.html'],
+        ['Income Reports','income_reports.html'],['Admission Detailed Report','admission_detailed_report.html'],['Admission Passed Out Report','admission_passed_out_report.html'],
+        ['Offered Courses Report','offered_courses_report.html'],['Workload Report','workload_report.html'],['Teacher/Course Evaluation Report','evaluation_report.html'],['Survey Graduating Student Report','survey_report.html']]
+        .concat(sa?[H('More tools'),['Audit Logs','audit_logs.html']]:[H('More tools'),['Summary Reports','reports.html']])}
+    ];
+  }
   var MENUS={
-    super_admin:[
-      {t:'Dashboard',i:'house-door',sub:[['Dashboard','dashboard.html']],root:1},
-      {t:'Campuses',i:'building',sub:[['Select Affiliated College','campuses.html'],['Manage Colleges','colleges.html'],['Affiliated Programs','administration.html#programs']]},
-      {t:'Students',i:'person',sub:[['ID Cards & Photos','student_cards.html'],['Roll Number Slips','roll_number_slips.html'],['Transcripts','transcripts.html#mphil'],['Detailed Marks Certificate','dmc.html'],['Degree Printing','degrees.html']]},
-      {t:'Admissions',i:'person-plus',sub:[['Admission Applications','admissions.html']]},
-      {t:'Academics',i:'journal-bookmark-fill',sub:[['Faculties','faculties.html'],['Departments','departments.html'],['Department Courses','department_courses.html'],['Programs','administration.html#programs'],['Semesters','administration.html#semesters'],['Academic Sessions','administration.html#sessions'],['Cut Lists','cutlists.html#semester']]},
-      {t:'Accounts',i:'wallet2',sub:[['Fee Entries','fees.html'],['Fee Challans','fees.html#student_challans'],['College Fee Schedule','fee_schedule.html'],['Financial Reports','fees.html#reports'],['Penalty Verification','penalties.html']]},
-      {t:'Employees',i:'person',sub:[['All Employees','employees.html'],['College Admins','college_admins.html'],['Assistant Controllers','controllers.html']]},
-      {t:'Attendance',i:'check2',sub:[['Attendance Monitoring','attendance_monitoring.html'],['Shortage Report','attendance_shortage.html'],['Corrections','attendance_corrections.html']]},
-      {t:'Custom Fields',i:'columns-gap',h:'custom_fields.html'},
-      {t:'Examination',i:'card-checklist',sub:[['Marks Entry Status','marks_control.html#status'],['Semester Lock / Unlock','marks_control.html#lock'],['Lock Schedule','marks_control.html#schedule'],['Result Verification','results.html'],['Award Lists','award_lists.html'],['Result Notifications','notifications.html'],['PhD Notifications','phd_notifications.html']]},
-      {t:'Notice Board',i:'megaphone',h:'notice_board.html'},
-      {t:'Reports',i:'person',sub:[['Audit Logs','audit_logs.html']]}
-    ],
-    /* Assistant Controller (Examinations): examination management, offer courses, results and documents.
-       Deliberately has NO Audit Logs, fees, admissions or account-management entries. */
-    assistant_controller:[
-      {t:'Dashboard',i:'house-door',sub:[['Dashboard','dashboard.html']],root:1},
-      {t:'Campuses',i:'building',sub:[['Select Affiliated College','campuses.html']]},
-      {t:'Academics',i:'journal-bookmark-fill',sub:[['Courses (Offer Courses)','courses.html'],['Course Assignments','courses.html#assignments'],['Department Courses','department_courses.html'],['Cut Lists','cutlists.html#semester']]},
-      {t:'Examination',i:'card-checklist',sub:[['Marks Entry Status','marks_control.html#status'],['Semester Lock / Unlock','marks_control.html#lock'],['Lock Schedule','marks_control.html#schedule'],['Result Verification','results.html'],['Award Lists','award_lists.html'],['Result Notifications','notifications.html'],['PhD Notifications','phd_notifications.html'],['Penalty Verification','penalties.html']]},
-      {t:'Documents',i:'person',sub:[['Roll Number Slips','roll_number_slips.html'],['Transcripts','transcripts.html#mphil'],['Detailed Marks Certificate','dmc.html'],['Degree Printing','degrees.html']]},
-      {t:'Attendance',i:'check2',sub:[['Attendance Monitoring','attendance_monitoring.html'],['Shortage Report','attendance_shortage.html']]},
-      {t:'Notice Board',i:'megaphone',h:'notice_board.html'}
-    ],
-    college_admin:[
-      {t:'Dashboard',i:'house-door',sub:[['Dashboard','dashboard.html']],root:1},
-      {t:'Admissions',i:'person-plus',sub:[['Applications & Merit List','admissions.html']]},
-      {t:'Students',i:'person',sub:[['Student List','students.html'],['Import / ID Cards','student_cards.html'],['Roll Number Slips','roll_number_slips.html']]},
-      {t:'Academics',i:'journal-bookmark-fill',sub:[['Department Courses','department_courses.html'],['Semesters','semesters.html'],['Courses (Offer Courses)','courses.html'],['Course Assignments','courses.html#assignments'],['Cut Lists','cutlists.html#semester']]},
-      {t:'Accounts',i:'wallet2',sub:[['Fee Entries','fee_records.html'],['Student Challans','fee_records.html#student_challans'],['Submission Status','fee_records.html#status']]},
-      {t:'Employees',i:'person',sub:[['Teachers','teachers.html'],['Assign Teachers','teachers.html#assign']]},
-      {t:'Attendance',i:'check2',sub:[['Attendance Monitoring','attendance_monitoring.html'],['Shortage Report','attendance_shortage.html'],['Corrections','attendance_corrections.html']]},
-      {t:'Custom Fields',i:'columns-gap',h:'custom_fields.html'},
-      {t:'Examination',i:'card-checklist',sub:[['Marks Entry Status','marks_monitoring.html#status'],['Marks Monitoring','marks_monitoring.html'],['Semester Lock / Unlock','lock_unlock.html'],['Results','results.html'],['Award Lists','results.html#awardlists']]},
-      {t:'Notice Board',i:'megaphone',h:'notice_board.html'},
-      {t:'Reports',i:'person',h:'reports.html'}
-    ],
+    super_admin:lmsMenu(true),
+    college_admin:lmsMenu(false),
     teacher:[
       {t:'Dashboard',i:'house-door',sub:[['Dashboard','dashboard.html']],root:1},
       {t:'Academics',i:'journal-bookmark-fill',sub:[['My Courses','courses.html'],['My Students','students.html']]},
       {t:'Attendance',i:'check2',sub:[['Take Attendance','attendance.html'],['Attendance Records','attendance_records.html'],['Shortage Report','attendance_shortage.html'],['My Corrections','attendance_corrections.html']]},
       {t:'Examination',i:'card-checklist',sub:[['Sessional Marks Entry','marks_entry.html'],['Marks Submission','marks_entry.html#submission'],['Marks Status','marks_status.html']]},
-      {t:'Notice Board',i:'megaphone',h:'notice_board.html'}
+      {t:'Notice Board',i:'megaphone',h:'notice_board.html'},
+      {t:'Reports',i:'person',sub:[['Course Evaluation Results','evaluation.html'],['Offered Courses Report','offered_courses_report.html'],['Workload Report','workload_report.html']]}
     ],
     student:[
       {t:'Dashboard',i:'house-door',sub:[['Dashboard','dashboard.html']],root:1},
-      {t:'Academics',i:'journal-bookmark-fill',sub:[['My Courses','courses.html'],['Course Registration','registration.html'],['Marks','marks.html']]},
+      {t:'Academics',i:'journal-bookmark-fill',sub:[['My Courses','courses.html'],['Course Registration','registration.html'],['Marks','marks.html'],['Course Evaluation','evaluation.html'],['Graduating Student Survey','survey.html']]},
       {t:'Attendance',i:'check2',sub:[['Attendance History','attendance.html'],['Attendance Summary','attendance_summary.html']]},
       {t:'Examination',i:'card-checklist',sub:[['Results','results.html'],['DMC','dmc.html'],['Roll Number Slip','roll_number_slip.html'],['Transcript','transcript.html']]},
       {t:'Accounts',i:'wallet2',sub:[['Fee Record','fee_record.html']]},
@@ -154,18 +154,19 @@
   /* University admin works inside one affiliated college at a time; the choice lives in the Django session (server-side). */
   UPR.getCampus=function(){return (window.DATA&&window.DATA.campus)||null};
   UPR.campusLabel=function(u){var c=UPR.getCampus();
-    if(u.role==='super_admin'||u.role==='assistant_controller')return c?c.name:'All Affiliated Colleges';
+    if(u.role==='super_admin')return c?c.name:'All Affiliated Colleges';
     if(u.role==='college_admin'||u.role==='teacher')return u.college||'Affiliated College';
     return 'Affiliated College Examination & LMS'};
   function buildNavbar(u){
+    var title=(SESSION&&SESSION.collegeName)||'University of Poonch Rawalakot';
     document.getElementById('app-navbar').innerHTML=
-    '<nav class="upr-navbar"><button class="toggle-btn" id="sidebarToggle" aria-label="Toggle menu"><i class="bi bi-list"></i></button>'+
-    '<div class="logo-ph" title="University logo placeholder"><img src="'+root+'assets/images/university_logo.png" alt="Logo"></div>'+
-    '<div><div class="brand-title">University of Poonch Rawalakot</div><div class="brand-sub" id="campusName">'+esc(UPR.campusLabel(u))+'</div></div>'+
+    '<nav class="upr-navbar"><div class="logo-ph" title="University of Poonch Rawalakot"><img src="'+root+'assets/images/university_logo.png" alt="Logo"></div>'+
+    '<div class="brand-wrap"><div class="brand-title" id="campusName">'+esc(title)+'</div><div class="brand-sub">University of Poonch Rawalakot &middot; '+ROLES[u.role].label+'</div></div>'+
     '<div class="dropdown ms-auto"><a href="#" class="user-box dropdown-toggle" data-bs-toggle="dropdown">'+
-    '<span class="avatar"><i class="bi bi-person-fill"></i></span><span class="user-name-box"><div class="user-name">'+esc(u.name)+'</div><span class="role-badge">'+ROLES[u.role].label+(ROLES[u.role].sub?' · '+ROLES[u.role].sub:'')+'</span></span></a>'+
-    '<ul class="dropdown-menu dropdown-menu-end"><li><span class="dropdown-item-text small text-muted">'+ROLES[u.role].label+'</span></li>'+
-    '<li><hr class="dropdown-divider"></li><li><a class="dropdown-item" href="#" id="logoutBtn"><i class="bi bi-box-arrow-right me-2"></i>Logout</a></li></ul></div></nav>';
+    '<span class="avatar"><i class="bi bi-person-fill"></i></span><span class="user-name-box"><div class="user-name">'+esc(u.name)+'</div></span></a>'+
+    '<ul class="dropdown-menu dropdown-menu-end"><li><span class="dropdown-item-text small text-muted">'+esc(u.name)+' &middot; '+ROLES[u.role].label+'</span></li>'+
+    '<li><hr class="dropdown-divider"></li><li><a class="dropdown-item" href="#" id="logoutBtn"><i class="bi bi-box-arrow-right me-2"></i>Logout</a></li></ul></div>'+
+    '<button class="toggle-btn" id="sidebarToggle" aria-label="Toggle menu"><i class="bi bi-list"></i></button></nav>';
     if(u.photo){var avatar=document.querySelector('.upr-navbar .avatar');avatar.innerHTML='<img src="'+esc(u.photo)+'" alt="">'}
     var profileItem=document.createElement('li');profileItem.innerHTML='<a class="dropdown-item" href="/profile/"><i class="bi bi-person-gear me-2"></i>Profile &amp; account</a>';
     var menu=document.querySelector('.upr-navbar .dropdown-menu');menu.insertBefore(profileItem,menu.lastElementChild);
@@ -179,8 +180,9 @@
     var base=root+'templates/'+ROLES[u.role].folder+'/',cur=location.pathname.split('/').pop()||'',html='<ul>';
     MENUS[u.role].forEach(function(m){
       if(m.sub){
-        html+='<li data-file="'+m.sub.map(function(s){return s[1].split('#')[0]}).join(' ')+'"><a href="#" class="has-sub"><i class="bi bi-'+m.i+'"></i><span>'+m.t+'</span><i class="bi bi-chevron-right caret"></i></a><ul class="submenu">';
-        m.sub.forEach(function(s){html+='<li><a href="'+base+s[1]+'" data-href="'+s[1]+'">'+s[0]+'</a></li>'});
+        html+='<li data-file="'+m.sub.filter(function(s){return s[1]}).map(function(s){return s[1].split('#')[0]}).join(' ')+'"><a href="#" class="has-sub"><i class="bi bi-'+m.i+'"></i><span>'+m.t+'</span><i class="bi bi-chevron-right caret"></i></a><ul class="submenu">';
+        m.sub.forEach(function(s){if(!s[1]){html+='<li class="sub-head">'+s[0]+'</li>';return}
+          html+='<li><a href="'+(s[1].charAt(0)==='/'?s[1]:base+s[1])+'" data-href="'+s[1]+'">'+s[0]+'</a></li>'});
         html+='</ul></li>';
       }else html+='<li class="'+(m.h===cur?'active':'')+'"><a href="'+base+m.h+'">'+'<i class="bi bi-'+m.i+'"></i><span>'+m.t+'</span></a></li>';
     });

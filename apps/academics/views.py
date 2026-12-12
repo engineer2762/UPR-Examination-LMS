@@ -45,22 +45,6 @@ from apps.academics.models import (
 User = get_user_model()
 
 
-def _working_college(request):
-    """Affiliated college a university-level user selected in the portal ('' = all colleges)."""
-    if not request.user.is_university_level:
-        return ''
-    return str(request.session.get('upr_campus') or '').strip().upper()
-
-
-def _enforce_working_college(request, college_code):
-    """With a working college selected, student changes may only touch that college."""
-    campus = _working_college(request)
-    if campus and college_code != campus:
-        raise PermissionDenied(
-            f"You are working inside {campus}; this student belongs to {college_code}. "
-            "Switch the working college before changing it.")
-
-
 # ==============================================================================
 # Part A: Student Management Views (University Admin & College Admin)
 # ==============================================================================
@@ -70,7 +54,7 @@ class StudentListView(RoleRequiredMixin, View):
     Lists students with search, filtering, and college-level data isolation.
     College Admin sees only their college; University Admin can access all colleges.
     """
-    allowed_roles = (Role.UNIVERSITY_ADMIN, Role.ASSISTANT_CONTROLLER, Role.COLLEGE_ADMIN)
+    allowed_roles = (Role.UNIVERSITY_ADMIN, Role.COLLEGE_ADMIN)
     template_name = 'college_admin/students.html'
 
     def get_queryset(self):
@@ -84,10 +68,9 @@ class StudentListView(RoleRequiredMixin, View):
             if not user.college_code:
                 return qs.none()
             qs = qs.filter(college__code=user.college_code)
-        elif user.is_university_level:
-            # University-level users can filter by college query param if provided; a college
-            # selected in the portal always wins.
-            college_code = _working_college(self.request) or self.request.GET.get('college')
+        elif user.is_university_admin:
+            # University Admin can filter by college query param if provided
+            college_code = self.request.GET.get('college')
             if college_code:
                 qs = qs.filter(college__code=college_code)
 
@@ -174,7 +157,6 @@ class StudentCreateView(RoleRequiredMixin, View):
     def post(self, request, *args, **kwargs):
         form = StudentCreateForm(request.POST, request.FILES, requesting_user=request.user)
         if form.is_valid():
-            _enforce_working_college(request, form.cleaned_data['college'].code)
             profile = form.save()
             messages.success(request, f"Student '{profile.roll_number}' successfully registered.")
             if request.headers.get('x-requested-with') == 'XMLHttpRequest':
@@ -196,15 +178,13 @@ class StudentDetailView(RoleRequiredMixin, View):
     Displays full details of a single student.
     Enforces college data isolation for College Admin and ownership check for Students.
     """
-    allowed_roles = (Role.UNIVERSITY_ADMIN, Role.ASSISTANT_CONTROLLER, Role.COLLEGE_ADMIN, Role.STUDENT)
+    allowed_roles = (Role.UNIVERSITY_ADMIN, Role.COLLEGE_ADMIN, Role.STUDENT)
 
     def get(self, request, pk, *args, **kwargs):
         student = get_object_or_404(
             StudentProfile.objects.select_related('user', 'college', 'program', 'current_semester'),
             pk=pk
         )
-        if request.user.is_university_level:
-            _enforce_working_college(request, student.college.code)
 
         # Security check: College Admin can only view their own college's students
         if request.user.is_college_admin and student.college.code != request.user.college_code:
@@ -252,7 +232,6 @@ class StudentUpdateView(RoleRequiredMixin, View):
 
     def get_student(self, pk):
         student = get_object_or_404(StudentProfile, pk=pk)
-        _enforce_working_college(self.request, student.college.code)
         if self.request.user.is_college_admin and student.college.code != self.request.user.college_code:
             raise PermissionDenied("Access Denied: You cannot edit records of students belonging to another college.")
         return student
@@ -298,7 +277,6 @@ class StudentDeleteView(RoleRequiredMixin, View):
             raise PermissionDenied("Access Denied: College Admins are not permitted to delete student records.")
 
         student = get_object_or_404(StudentProfile, pk=pk)
-        _enforce_working_college(request, student.college.code)
         user = student.user
         roll_number = student.roll_number
         student.delete()

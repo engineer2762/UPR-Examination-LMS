@@ -3,12 +3,11 @@
 # University of Poonch Rawalakot (UPR)
 ## Affiliated Colleges Examination & LMS
 
-A centralized Examination Management & Learning Management System designed for the University of Poonch Rawalakot (UPR) and its network of affiliated colleges. The system supports five distinct portals:
-1. **University Admin (Super Admin / Controller) Portal**
-2. **Assistant Controller (Examinations) Portal** - see `docs/ASSISTANT_CONTROLLER.md`
-3. **College Admin Portal**
-4. **Teacher Portal**
-5. **Student Portal**
+A centralized Examination Management & Learning Management System designed for the University of Poonch Rawalakot (UPR) and its network of affiliated colleges. The system supports four distinct portals:
+1. **University Admin (Super Admin) Portal**
+2. **College Admin Portal**
+3. **Teacher Portal**
+4. **Student Portal**
 
 ---
 
@@ -108,4 +107,3 @@ Remove-Item Env:DJANGO_USE_SQLITE_FOR_TESTS
 * [Implementation Tracker](docs/implementation_tracker.md)
 * [Phase 2 changes (affiliated colleges)](docs/PHASE2_CHANGES.md)
 * [Remaining work](docs/REMAINING_WORK.md)
-* [Assistant Controller portal](docs/ASSISTANT_CONTROLLER.md)

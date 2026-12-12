@@ -466,6 +466,7 @@ class CourseOffering(models.Model):
 
 class StudentProfile(models.Model):
     custom_data = models.JSONField(default=dict, blank=True, help_text=_('Values of college/university custom fields.'))
+    category = models.ForeignKey('StudentCategory', on_delete=models.SET_NULL, null=True, blank=True, related_name='students')
 
     """
     Student Academic Record Groundwork:
@@ -617,6 +618,10 @@ class AdmissionApplication(models.Model):
     fee_status = models.CharField(max_length=8, default='PAID', choices=[('PAID', 'Paid'), ('UNPAID', 'Unpaid')])
     fee_paid_on = models.DateField(null=True, blank=True)
     challan_no = models.CharField(max_length=24, blank=True)
+    entry_test_marks = models.PositiveIntegerField(null=True, blank=True, help_text=_('Entry test marks obtained.'))
+    entry_test_total = models.PositiveIntegerField(default=100)
+    eligible = models.BooleanField(default=True, help_text=_('Eligibility verified by the college.'))
+    category = models.ForeignKey('StudentCategory', on_delete=models.SET_NULL, null=True, blank=True, related_name='applications')
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -796,3 +801,8 @@ class AttendanceCorrection(models.Model):
 
     class Meta:
         ordering = ['-requested_at']
+
+from .models_lms import (  # noqa: E402,F401
+    SystemSetting, StudentCategory, ExamRoom, DateSheetEntry, FeeHead, FeeStructure, DegreeApplication,
+    EnrollmentApplication, CourseEvaluation, GraduateSurvey,
+)

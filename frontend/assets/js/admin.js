@@ -35,21 +35,15 @@ P.collegeAdmins=function(){
  on:{view:function(r){U.detail('College Admin',[['Name',esc(r.name)],['Username',esc(r.user)],['Email',esc(r.email)],['Assigned College',esc(r.collegeName)],['Status',B(r.status)]])},
   edit:function(r){U.formModal({title:'Edit College Admin',fields:fields,vals:r,onSave:function(v){return U.act('admin_save',Object.assign({pk:r.pk},v))}})},
   assign:function(r){U.formModal({title:'Assign College to '+esc(r.name),fields:[fields[3]],vals:r,save:'Assign',onSave:function(v){return U.act('admin_save',Object.assign({},r,v,{pk:r.pk}))}})},tog:function(r){toggle(r,T,'admin')}}});
- U.$('#addBtn').onclick=function(){U.formModal({title:'Create College Admin',fields:fields,onSave:function(v){return U.act('admin_save',v)}})}};
+ U.$('#addBtn').onclick=function(){U.formModal({title:'Create College Admin',fields:fields,onSave:function(v){return U.act('admin_save',v)}})};if(location.hash==='#add')U.$('#addBtn').click()};
 
 P.students=function(){
  U.table({el:'#T1',scope:'#F1',rows:collegeScope(),skeys:['roll','reg','name','father','program'],cols:[{sr:1,t:'Sr. No.'},{t:'Photo',f:function(r){return U.avatar(r.photo,r.name,34)}},{t:'Roll Number',k:'roll'},{t:'Registration Number',k:'reg'},{t:'Student Name',k:'name'},{t:'Father Name',k:'father'},{t:'Program',k:'program'},{t:'Discipline',k:'disc'},{t:'Semester',k:'sem'},{t:'Status',k:'status',badge:1}].concat(cfCols('STUDENT'),[
  {t:'Action',acts:[{a:'view',i:'person-lines-fill',t:'View student profile'}]}]),
  on:{view:function(r){U.detail('Student Profile',[['Photo',U.avatar(r.photo,r.name,96)],['Student Name',esc(r.name)],['Father Name',esc(r.father)],['Roll Number',esc(r.roll)],['Registration Number',esc(r.reg)],['College',esc(r.college)],['Program',esc(r.program)],['Discipline',esc(r.disc)],['Semester','Semester '+r.sem],['Session',esc(r.session)],['Registration Status',r.regStatus==='Registered'?'<span class="badge text-bg-success">Registered</span>':'<span class="badge text-bg-warning">Pending</span>'],['Status',B(r.status)]].concat(cfPairs('STUDENT',r)))}}})};
 
-/* The college these pages work on: a college admin's own college, or the college a controller selected. */
-function wc(){return ME.college||(D.campus&&D.campus.id)||''}
-function teacherRows(){D.syncTeachers();return D.teachers.filter(function(t){return t.college===wc()})}
-function courseRows(){D.syncTeachers();return D.courses.filter(function(c){return c.college===wc()})}
-function needCollege(){var add=U.$('#addBtn');if(wc())return;
- var host=document.querySelector('.upr-main .page-desc')||document.querySelector('.upr-main');
- if(host)host.insertAdjacentHTML('afterend','<div class="alert alert-warning py-2 small"><i class="bi bi-exclamation-triangle me-1"></i>Select an affiliated college first — courses are always offered for one college only. <a href="campuses.html">Select Affiliated College</a></div>');
- if(add)add.disabled=true}
+function teacherRows(){D.syncTeachers();return D.teachers.filter(function(t){return t.college===ME.college})}
+function courseRows(){D.syncTeachers();return D.courses.filter(function(c){return c.college===ME.college})}
 function assignTeacher(c,after){var ts=teacherRows().filter(function(t){return t.status==='Active'});
  U.formModal({title:'Assign Teacher — '+esc(c.code),fields:[{k:'t',l:'Teacher',type:'select',o:['Unassigned'].concat(ts.map(function(t){return t.name})),v:c.teacherName,w:12}],save:'Assign',onSave:function(v){var t=ts.filter(function(x){return x.name===v.t})[0];return U.act('assign_teacher',{offering:c.id,teacher:t?t.id:''})}})}
 function assignTable(el,rows){var T=U.table({el:el,rows:rows,pageSize:8,cols:[{t:'Course Code',k:'code'},{t:'Course Title',k:'title'},{t:'Semester',k:'sem'},{t:'Type',k:'type'},{t:'Assigned Teacher',k:'teacherName'},{t:'Action',acts:[{a:'as',i:'person-plus',t:'Assign teacher',l:'Assign'}]}],on:{as:function(c){assignTeacher(c,function(){T.draw();if(P._refresh)P._refresh()})}}});return T}
@@ -67,18 +61,17 @@ P.teachers=function(){
   tog:function(r){toggle(r,T,'teacher')}}});
  U.$('#addBtn').onclick=function(){U.formModal({title:'Add Teacher',fields:fields,vals:{id:'T'+D.pad(D.teachers.length+1)},onSave:function(v){return U.act('teacher_save',v)}})};
  var AT=assignTable('#T2',courseRows());P._refresh=function(){T.draw();AT.draw()};
- U.tabs('manage')};
+ U.tabs('manage');if(location.hash==='#add')U.$('#addBtn').click()};
 
 P.courses=function(){
- var offered=(wc()&&D.college(wc()).programs||'').split(',').map(function(x){return x.trim()}).filter(Boolean),
- progs=D.programs.map(function(p){return p.name}).filter(function(n){return !offered.length||offered.indexOf(n)>=0}),tn=function(){return ['Unassigned'].concat(teacherRows().map(function(t){return t.name}))};
+ var progs=D.programs.map(function(p){return p.name}),tn=function(){return ['Unassigned'].concat(teacherRows().map(function(t){return t.name}))};
  function fields(){return [{k:'code',l:'Course Code',req:1},{k:'title',l:'Course Title',req:1},{k:'program',l:'Program',type:'select',o:progs},{k:'sem',l:'Semester',type:'select',o:[1,2,3,4,5,6,7,8,9,10]},{k:'cr',l:'Credit Hours',type:'select',o:[1,2,3,4]},{k:'type',l:'Course Type',type:'select',o:['Theory','Practical']},{k:'teacherName',l:'Assigned Teacher',type:'select',o:tn()},{k:'status',l:'Status',type:'select',o:['Active','Inactive']}]}
  function apply(c,v){var p=D.progBy(v.program),t=D.teachers.filter(function(x){return x.name===v.teacherName})[0];Object.assign(c,{code:v.code,title:v.title,program:p.name,progId:p.id,disc:p.disc,sem:+v.sem,cr:+v.cr,type:v.type,status:v.status,teacher:t?t.id:''});D.syncTeachers()}
  var T=U.table({el:'#T1',scope:'#F1',rows:courseRows(),skeys:['code','title','program','teacherName'],cols:[{t:'Course Code',k:'code'},{t:'Course Title',k:'title'},{t:'Program',k:'program'},{t:'Discipline',k:'disc'},{t:'Semester',k:'sem'},{t:'Credit Hours',k:'cr'},{t:'Course Type',k:'type'},{t:'Assigned Teacher',k:'teacherName'},{t:'Status',k:'status',badge:1},
  {t:'Action',acts:[{a:'edit',i:'pencil',t:'Edit course',c:'secondary'},{a:'as',i:'person-plus',t:'Assign teacher',c:'info'}]}],
  on:{edit:function(c){U.formModal({title:'Edit Course',fields:fields(),vals:c,onSave:function(v){return U.act('course_save',Object.assign({id:c.id},v))}})},as:function(c){assignTeacher(c,function(){T.draw();AT.draw()})}}});
  U.$('#addBtn').onclick=function(){U.formModal({title:'Add Course',fields:fields(),onSave:function(v){return U.act('course_save',v)}})};
- var AT=assignTable('#T2',courseRows());P._refresh=function(){T.draw();AT.draw()};U.tabs('manage');needCollege()};
+ var AT=assignTable('#T2',courseRows());P._refresh=function(){T.draw();AT.draw()};U.tabs('manage')};
 
 P.semesters=function(){var rows=D.semRows(ME.college).map(function(r){var cs=D.courses.filter(function(c){return c.college===ME.college&&c.progId===r.progId&&c.sem===r.sem}),lk=cs.filter(function(c){return c.lock==='Locked'}).length;r.lockTxt=cs.length===0?'—':(lk===0?'Unlocked':(lk===cs.length?'Locked':'Partially Locked'));return r});
  U.table({el:'#T1',rows:rows,cols:[{t:'Program',k:'program'},{t:'Semester',k:'sem'},{t:'Academic Session',k:'session'},{t:'Students',k:'students'},{t:'Courses',k:'courses'},{t:'Lock Status',f:function(r){return r.lockTxt==='Locked'?B('Locked'):(r.lockTxt==='Unlocked'?B('Unlocked'):'<span class="badge text-bg-warning">'+r.lockTxt+'</span>')}},{t:'Status',k:'status',badge:1},{t:'Action',acts:[{a:'view',i:'eye',t:'View courses'}]}],
@@ -97,19 +90,6 @@ P.administration=function(){
  var tc=U.table({el:'#T4',rows:D.colleges,cols:[{t:'College',k:'name'},{t:'Code',k:'code'},{t:'Assigned Programs',k:'programs'},{t:'Academic Session',k:'session'},{t:'Status',k:'status',badge:1},{t:'Action',acts:[{a:'edit',i:'pencil',t:'Edit assignment',c:'secondary'}]}],
   on:{edit:function(r){U.formModal({title:'College Program Assignment — '+esc(r.code),fields:[{k:'programs',l:'Programs (comma separated)',type:'textarea',w:12},{k:'session',l:'Academic Session',type:'select',o:D.sessions}],vals:r,onSave:function(v){return U.act('college_programs',{code:r.code,programs:v.programs,session:v.session})}})}}});
  U.tabs('programs')};
-
-/* Assistant Controllers (Examinations): created and managed by the Super Admin (Controller) only */
-P.controllers=function(){
- var fields=[{k:'name',l:'Full Name',req:1},{k:'user',l:'Username',req:1},{k:'email',l:'Email',type:'email',req:1},{k:'desig',l:'Designation'},{k:'dept',l:'Department'},{k:'joined',l:'Joining Date',type:'date'},{k:'status',l:'Status',type:'select',o:['Active','Inactive']}];
- var camp=U.getCampus();
- if(camp){var host=document.querySelector('.upr-main .page-desc')||document.querySelector('.upr-main');
-  if(host)host.insertAdjacentHTML('afterend','<div class="alert alert-warning py-2 small">You are working inside <b>'+esc(camp.name)+'</b>. Assistant Controller accounts are university-wide: choose <b>All Affiliated Colleges</b> on the Campuses page to add or change them.</div>')}
- var T=U.table({el:'#T1',scope:'#F1',rows:D.controllers,skeys:['name','user','email','desig'],cols:[{sr:1,t:'Sr. No.'},{t:'Name',k:'name'},{t:'Username',k:'user'},{t:'Email',k:'email'},{t:'Designation',f:function(r){return esc(r.desig||'—')}},{t:'Joined',f:function(r){return esc(r.joined||'—')}},{t:'Status',k:'status',badge:1},
-  {t:'Action',acts:[{a:'view',i:'eye',t:'View'},{a:'edit',i:'pencil',t:'Edit',c:'secondary'},{a:'tog',i:'power',t:'Activate / Deactivate',c:'warning'}]}],
-  on:{view:function(r){U.detail('Assistant Controller',[['Name',esc(r.name)],['Username',esc(r.user)],['Email',esc(r.email)],['Designation',esc(r.desig||'—')],['Department',esc(r.dept||'—')],['Joined',esc(r.joined||'—')],['Status',B(r.status)]])},
-   edit:function(r){U.formModal({title:'Edit Assistant Controller',fields:fields,vals:r,onSave:function(v){return U.act('controller_save',Object.assign({pk:r.pk},v))}})},
-   tog:function(r){var on=r.status==='Active';U.confirm({title:(on?'Deactivate':'Activate')+' Assistant Controller',message:'Change status of <b>'+esc(r.name)+'</b> to <b>'+(on?'Inactive':'Active')+'</b>?',yes:'Yes, change',type:on?'danger':'success'},function(){U.act('controller_toggle',{pk:r.pk})})}}});
- U.$('#addBtn').onclick=function(){U.formModal({title:'Create Assistant Controller',fields:fields,vals:{status:'Active',dept:'Examinations',desig:'Assistant Controller of Examinations'},onSave:function(v){return U.act('controller_save',v)}})}};
 
 P.audit=function(){U.table({el:'#T1',scope:'#F1',rows:D.audit,pageSize:12,skeys:['user','activity','module','ref','college'],cols:[{t:'Date/Time',k:'when'},{t:'User',k:'user'},{t:'Role',k:'role'},{t:'College',k:'college'},{t:'Activity',k:'activity'},{t:'Module',k:'module'},{t:'Record Reference',k:'ref'},{t:'Status',f:function(r){var c={Success:'success',Warning:'warning',Draft:'secondary',Pending:'warning'}[r.status]||'secondary';return '<span class="badge text-bg-'+c+'">'+r.status+'</span>'}}]})};
 

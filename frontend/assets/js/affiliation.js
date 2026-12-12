@@ -5,21 +5,21 @@ var U=window.UPR,D=window.DATA,P=U.pages,esc=U.esc,B=U.badge,ME=D.ME,ROLE=docume
 /* ---------- Faculties (university admin) ---------- */
 P.faculties=function(){
  var fields=[{k:'name',l:'Faculty Name',req:1,w:8},{k:'code',l:'Faculty Code',req:1,w:4}];
- U.table({el:'#T1',scope:'#F1',rows:D.faculties,skeys:['name','code'],cols:[{sr:1,t:'#'},{t:'Faculty',k:'name'},{t:'Code',k:'code'},{t:'Departments',k:'departments'},{t:'Status',k:'status',badge:1},
-  {t:'Action',acts:[{a:'edit',i:'pencil',t:'Edit faculty',c:'secondary'},{a:'tog',i:'power',t:'Activate / Deactivate',c:'warning'}]}],
+ U.table({el:'#T1',scope:'#F1',rows:D.faculties,skeys:['name','code'],cols:[{sr:1,t:'#'},{t:'Faculty',k:'name'},{t:'Code',k:'code'},{t:'Departments',k:'departments'},{t:'Status',k:'status',badge:1}].concat(ROLE==='super_admin'?[
+  {t:'Action',acts:[{a:'edit',i:'pencil',t:'Edit faculty',c:'secondary'},{a:'tog',i:'power',t:'Activate / Deactivate',c:'warning'}]}]:[]),
   on:{edit:function(r){U.formModal({title:'Edit Faculty',fields:fields,vals:r,onSave:function(v){return U.act('faculty_save',Object.assign({pk:r.pk},v))}})},
       tog:function(r){U.confirm({title:'Change status',message:(r.status==='Active'?'Deactivate ':'Activate ')+'<b>'+esc(r.name)+'</b>?',type:'warning'},function(){U.act('faculty_toggle',{pk:r.pk})})}}});
- U.$('#addBtn').onclick=function(){U.formModal({title:'Add Faculty',fields:fields,onSave:function(v){return U.act('faculty_save',v)}})}};
+ if(ROLE!=='super_admin')U.$('#addBtn').remove();else U.$('#addBtn').onclick=function(){U.formModal({title:'Add Faculty',fields:fields,onSave:function(v){return U.act('faculty_save',v)}})}};
 
 /* ---------- Departments (university admin) ---------- */
 P.departments=function(){
  var fl=D.faculties.map(function(f){return f.code}),
  fields=[{k:'name',l:'Department Name',req:1,w:8},{k:'code',l:'Department Code',req:1,w:4},{k:'faculty',l:'Faculty',type:'select',o:fl.length?fl:[''],req:1,w:12},{k:'head',l:'Head of Department',w:8},{k:'headDesig',l:'Head Designation',w:4}];
- U.table({el:'#T1',scope:'#F1',rows:D.departments,skeys:['name','code','facultyName'],cols:[{sr:1,t:'#'},{t:'Department',k:'name'},{t:'Code',k:'code'},{t:'Faculty',k:'facultyName'},{t:'Head of Dept.',f:function(r){return esc(r.head||'—')}},{t:'Programs',k:'programs'},{t:'Status',k:'status',badge:1},
-  {t:'Action',acts:[{a:'edit',i:'pencil',t:'Edit department',c:'secondary'},{a:'tog',i:'power',t:'Activate / Deactivate',c:'warning'}]}],
+ U.table({el:'#T1',scope:'#F1',rows:D.departments,skeys:['name','code','facultyName'],cols:[{sr:1,t:'#'},{t:'Department',k:'name'},{t:'Code',k:'code'},{t:'Faculty',k:'facultyName'},{t:'Head of Dept.',f:function(r){return esc(r.head||'—')}},{t:'Programs',k:'programs'},{t:'Status',k:'status',badge:1}].concat(ROLE==='super_admin'?[
+  {t:'Action',acts:[{a:'edit',i:'pencil',t:'Edit department',c:'secondary'},{a:'tog',i:'power',t:'Activate / Deactivate',c:'warning'}]}]:[]),
   on:{edit:function(r){U.formModal({title:'Edit Department',fields:fields,vals:r,onSave:function(v){return U.act('department_save',Object.assign({pk:r.pk},v))}})},
       tog:function(r){U.confirm({title:'Change status',message:(r.status==='Active'?'Deactivate ':'Activate ')+'<b>'+esc(r.name)+'</b>?',type:'warning'},function(){U.act('department_toggle',{pk:r.pk})})}}});
- U.$('#addBtn').onclick=function(){if(!fl.length){U.toast('Create a faculty first.','danger');return}
+ if(ROLE!=='super_admin')U.$('#addBtn').remove();else U.$('#addBtn').onclick=function(){if(!fl.length){U.toast('Create a faculty first.','danger');return}
   U.formModal({title:'Add Department',fields:fields,onSave:function(v){return U.act('department_save',v)}})}};
 
 /* ---------- Admissions (college admin; university admin read-only) ---------- */
@@ -90,7 +90,7 @@ P.customFields=function(){
 
 /* ---------- Print course registration card ---------- */
 P.printReg=function(){
- U.table({el:'#T1',scope:'#F1',rows:D.students,pageSize:15,skeys:['roll','name','program','college'],cols:[{sr:1,t:'#'},{t:'Roll No.',k:'roll'},{t:'Student',k:'name'},{t:'College',k:'college'},{t:'Program',k:'program'},{t:'Semester',k:'sem'},{t:'Registration',k:'regStatus',badge:1},
+ var T=U.table({el:'#T1',scope:'#F1',rows:D.students,pageSize:15,skeys:['roll','name','program','college'],cols:[{sr:1,t:'#'},{t:'Roll No.',k:'roll'},{t:'Student',k:'name'},{t:'College',k:'college'},{t:'Program',k:'program'},{t:'Semester',k:'sem'},{t:'Registration',k:'regStatus',badge:1},
   {t:'Action',acts:[{a:'print',i:'printer',t:'Print registration card',c:'primary'}]}],
   on:{print:function(s){var cs=D.enrolledOf(s);if(!cs.length)return U.toast('This student has no registered courses to print.','warning');
    var tc=cs.reduce(function(a,c){return a+(+c.cr||0)},0);
@@ -100,5 +100,6 @@ P.printReg=function(){
    cs.map(function(c,i){return '<tr>'+[i+1,esc(c.code),esc(c.title),esc(c.type),esc(c.cr)].map(function(x){return '<td style="border:1px solid #333;padding:5px">'+x+'</td>'}).join('')+'</tr>'}).join('')+
    '<tr><td colspan="4" style="border:1px solid #333;padding:5px;text-align:right"><b>Total Credit Hours</b></td><td style="border:1px solid #333;padding:5px"><b>'+tc+'</b></td></tr></tbody></table>'+
    '<div style="display:flex;justify-content:space-between;margin-top:56px;font-size:13px"><span>Student Signature</span><span>College Admin / Principal</span><span>University Controller</span></div></div>')}}});
- var add=U.$('#addBtn');if(add)add.remove()};
+ var add=U.$('#addBtn');if(add)add.remove();
+ var q=new URLSearchParams(location.search).get('roll');if(q){var st=D.students.filter(function(x){return x.roll===q})[0];if(st&&T.o.on.print)T.o.on.print(st)}};
 })();

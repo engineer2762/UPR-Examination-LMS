@@ -146,3 +146,12 @@ class AdmissionApplicationAdmin(admin.ModelAdmin):
 class NoticeAdmin(admin.ModelAdmin):
     list_display = ('title', 'college', 'audience', 'is_published', 'created_at')
     list_filter = ('college', 'audience', 'is_published')
+
+
+# ---- LMS-aligned college modules --------------------------------------------------------------
+from .models_lms import (CourseEvaluation, DateSheetEntry, DegreeApplication, EnrollmentApplication, ExamRoom, FeeHead,  # noqa: E402
+                         FeeStructure, GraduateSurvey, StudentCategory, SystemSetting)
+
+for _m in (SystemSetting, StudentCategory, ExamRoom, DateSheetEntry, FeeHead, FeeStructure, DegreeApplication,
+           EnrollmentApplication, CourseEvaluation, GraduateSurvey):
+    admin.site.register(_m)

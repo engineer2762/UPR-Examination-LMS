@@ -34,11 +34,3 @@ Thumbs.db
 
 # Private uploads (admission documents, notice attachments)
 private_media/
-
-# Local backups - do not upload
-backups/
-_backup_before_lms_alignment_assets/
-_backup_before_photo_update/
-
-# Temporary backup files
-*.bak

@@ -201,3 +201,51 @@ body[data-page="doc"]{padding-top:0;background:#e9e9e9}
 .btn-select-campus{background:#1e88e5;color:#fff;font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.4px;border:0;padding:.45rem .9rem;border-radius:2px}
 .btn-select-campus:hover{background:#1565c0;color:#fff}
 .btn-select-campus.is-selected{background:#2e7d32}
+
+/* ===== Screenshot alignment (college / university admin, main-LMS look) ===== */
+:root{--upr-sidebar-active:#dc4a38}
+.upr-navbar{background:#1f1f1f;border-bottom:0;padding:0 .75rem;gap:.5rem}
+.upr-navbar .logo-ph{margin:0 .4rem 0 0;background:transparent;border:0;width:34px;height:34px}
+.upr-navbar .brand-wrap{min-width:0;flex:1 1 auto;display:flex;flex-direction:column;justify-content:center}
+.upr-navbar .brand-title{font-size:1rem;font-weight:400;letter-spacing:.1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.upr-navbar .brand-sub{font-size:.68rem;color:#9aa0ad;font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.upr-navbar .dropdown{flex:none}
+.upr-navbar .user-box{gap:.4rem;font-size:.8rem}
+.upr-navbar .avatar{width:26px;height:26px;font-size:.9rem}
+.upr-navbar .user-name{max-width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.upr-navbar .toggle-btn{color:#9aa0ad;font-size:1.35rem;order:3}
+@media (max-width:991.98px){.upr-navbar .user-name-box{display:block}.upr-navbar .brand-sub{display:block}}
+@media (max-width:575.98px){.upr-navbar .brand-sub{display:none}.upr-navbar .user-name{max-width:70px}}
+.upr-sidebar{background:#222}
+.upr-sidebar a{color:#c9cbd2;font-size:.8rem;padding:.62rem .9rem}
+.upr-sidebar .submenu{background:#1d1d1d}
+.upr-sidebar .submenu a{font-size:.72rem;padding:.45rem .9rem .45rem 2.4rem;color:#9ea2ad}
+.upr-sidebar .submenu a:hover{color:#fff}
+.upr-sidebar .submenu a.active{color:#fff;box-shadow:inset 3px 0 0 var(--upr-sidebar-active)}
+.upr-sidebar .submenu .sub-head{font-size:.62rem;letter-spacing:.8px;text-transform:uppercase;color:#6b707c;padding:.55rem .9rem .15rem 2.4rem;border-top:1px solid rgba(255,255,255,.06);margin-top:.2rem}
+.upr-main{background:#fff}
+.lms-tile{min-height:68px;padding:.55rem .8rem;border-radius:0;box-shadow:none;display:flex;flex-direction:column;justify-content:flex-start}
+.lms-tile:hover{transform:none;box-shadow:0 2px 8px rgba(0,0,0,.25)}
+.lms-tile .t-title{font-size:.78rem;font-weight:400;opacity:.95}
+.lms-tile .t-count{font-size:1.05rem;font-weight:600;line-height:1.05}
+.lms-tile .t-ico{font-size:3.2rem;left:.4rem;bottom:-.7rem;opacity:.16}
+.lms-tile.t-blue{background:#3498db}.lms-tile.t-cyan{background:#34c4d2}.lms-tile.t-purple{background:#8e44ad}
+.lms-tile.t-red,.lms-tile.t-pink{background:#e84855}.lms-tile.t-sky{background:#3498db}
+.section-heading{color:#d9342b;font-size:.72rem;font-weight:600;margin:1.2rem 0 .4rem}
+.lms-panel{border:1px solid #e6e6ea;border-radius:2px;padding:.75rem;background:#fff;margin-bottom:1rem}
+.lms-panel .form-label{font-size:.7rem;color:#d9342b;margin-bottom:.15rem}
+.lms-table{font-size:.72rem}
+.lms-table th{background:#fff;font-weight:600;border-bottom:2px solid #dee2e6;white-space:nowrap}
+.lms-table td,.lms-table th{padding:.3rem .45rem;vertical-align:middle}
+.lms-table .small-sub{font-size:.62rem;color:#777;margin-left:.25rem}
+.lms-table a{text-decoration:none}
+.btn-select-campus{background:#337ab7;font-size:.62rem;padding:.35rem .7rem;white-space:nowrap}
+.page-title{color:#555;font-weight:300}
+.page-toolbar{display:flex;flex-wrap:wrap;gap:.4rem;margin-bottom:.6rem}
+.rpt-total td{font-weight:700;background:#f7f7f9}
+.stat-pill{display:inline-block;background:#f1f3f6;border-radius:12px;padding:.1rem .6rem;font-size:.75rem;margin:0 .25rem .25rem 0}
+.star-row label{margin-right:.8rem}
+@media print{.upr-navbar,.upr-sidebar,.upr-footer,.page-toolbar,.filter-card,.breadcrumb{display:none!important}.upr-main{margin:0!important;padding:0!important}}
+.lms-table .table{font-size:.74rem}.lms-table .table td,.lms-table .table th{padding:.3rem .4rem}
+.upr-sidebar li.open>a.has-sub{background:#2c2c2c;color:#fff}
+.upr-sidebar>ul>li:first-child>a{background:var(--upr-sidebar-active);color:#fff}

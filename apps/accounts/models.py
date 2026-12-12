@@ -11,12 +11,9 @@ from apps.accounts.managers import CustomUserManager
 
 class Role(models.TextChoices):
     """
-    The five portal access roles across the UPR LMS, highest authority first:
-    University Admin (Controller) > Assistant Controller (Examinations) >
-    College Admin > Teacher > Student.
+    The four primary portal access roles across the UPR LMS.
     """
     UNIVERSITY_ADMIN = 'UNIVERSITY_ADMIN', _('University Admin')
-    ASSISTANT_CONTROLLER = 'ASSISTANT_CONTROLLER', _('Assistant Controller (Examinations)')
     COLLEGE_ADMIN = 'COLLEGE_ADMIN', _('College Admin')
     TEACHER = 'TEACHER', _('Teacher')
     STUDENT = 'STUDENT', _('Student')
@@ -129,15 +126,6 @@ class CustomUser(AbstractUser):
         return self.role == Role.UNIVERSITY_ADMIN
 
     @property
-    def is_assistant_controller(self):
-        return self.role == Role.ASSISTANT_CONTROLLER
-
-    @property
-    def is_university_level(self):
-        """True for the two university-wide roles (Controller and Assistant Controller)."""
-        return self.role in (Role.UNIVERSITY_ADMIN, Role.ASSISTANT_CONTROLLER)
-
-    @property
     def is_college_admin(self):
         return self.role == Role.COLLEGE_ADMIN
 
@@ -178,8 +166,6 @@ class CustomUser(AbstractUser):
         """
         if self.is_university_admin:
             return '/portal/super-admin/dashboard/'
-        elif self.is_assistant_controller:
-            return '/portal/assistant-controller/dashboard/'
         elif self.is_college_admin:
             return '/portal/college-admin/dashboard/'
         elif self.is_teacher:

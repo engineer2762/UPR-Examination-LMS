@@ -149,14 +149,12 @@ def audit(user, activity, module, ref='', college='', status='Success'):
     name = 'System'
     if user is not None and getattr(user, 'is_authenticated', False):
         name = user.get_full_name() or user.username
-        role = {'UNIVERSITY_ADMIN': 'Super Admin', 'ASSISTANT_CONTROLLER': 'Assistant Controller',
-                'COLLEGE_ADMIN': 'College Admin',
+        role = {'UNIVERSITY_ADMIN': 'Super Admin', 'COLLEGE_ADMIN': 'College Admin',
                 'TEACHER': 'Teacher', 'STUDENT': 'Student'}.get(user.role, user.role)
-        if user.role in ('UNIVERSITY_ADMIN', 'ASSISTANT_CONTROLLER'):
-            # university-level users act on the affiliated college they selected (if any), else on all
-            college = college or getattr(user, '_campus', '') or 'All'
-        elif not college:
+        if not college and user.role != 'UNIVERSITY_ADMIN':
             college = user.college_code
+        if user.role == 'UNIVERSITY_ADMIN' and not college:
+            college = 'All'
     return AuditLog.objects.create(
         user=user if getattr(user, 'is_authenticated', False) else None,
         user_name=name, role=role, college_code=college or '',

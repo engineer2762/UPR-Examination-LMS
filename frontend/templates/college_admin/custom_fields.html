@@ -15,7 +15,8 @@
 <main class="upr-main">
   <nav aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="dashboard.html">Home</a></li><li class="breadcrumb-item">Custom Fields</li><li class="breadcrumb-item active">Custom Fields</li></ol></nav>
   <h1 class="page-title">Custom Fields</h1>
-  <p class="page-desc">Define extra student or teacher data fields for your college (university-wide fields also appear), then fill the values per record.</p>
+  <p class="page-desc">Update the fees and dates used by admissions, student cards, convocation and degrees; below you can also define extra student or teacher data fields.</p>
+<div id="settingsBox"></div>
 <form id="F1" class="card filter-card mb-3" onsubmit="return false"><div class="card-body py-2"><div class="row g-2 align-items-end"><div class="col-12 col-md-6 col-lg-4"><label class="form-label">Search</label><input type="search" class="form-control form-control-sm" data-search placeholder="Search..."></div><div class="col-auto"><button type="button" class="btn btn-sm btn-light border" data-reset><i class="bi bi-arrow-counterclockwise me-1"></i>Reset</button></div></div></div></form>
 <div class="card mb-3"><div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2"><span><i class="bi bi-columns-gap"></i> Custom Fields</span><span class="d-flex gap-1 flex-wrap"><button type="button" class="btn btn-sm btn-success" id="addBtn"><i class="bi bi-plus-lg me-1"></i>Add Custom Field</button></span></div><div class="card-body" id="T1"></div></div>
 </main>
@@ -28,6 +29,7 @@
 <script src="../../assets/js/admin.js"></script>
 <script src="../../assets/js/affiliation.js"></script>
 <script src="../../assets/js/extras.js"></script>
+<script src="../../assets/js/lms_pages.js"></script>
 <script>UPR.pages.customFields()</script>
 </body>
 </html>

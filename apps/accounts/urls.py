@@ -11,7 +11,6 @@ from apps.accounts.views import (
     LogoutView,
     RoleRedirectView,
     university_admin_dashboard,
-    assistant_controller_dashboard,
     college_admin_dashboard,
     teacher_dashboard,
     student_dashboard,
@@ -50,7 +49,6 @@ urlpatterns = [
 
     # Protected Portals
     path('portal/super-admin/dashboard/', university_admin_dashboard, name='super_admin_dashboard'),
-    path('portal/assistant-controller/dashboard/', assistant_controller_dashboard, name='assistant_controller_dashboard'),
     path('portal/college-admin/dashboard/', college_admin_dashboard, name='college_admin_dashboard'),
     path('portal/teacher/dashboard/', teacher_dashboard, name='teacher_dashboard'),
     path('portal/student/dashboard/', student_dashboard, name='student_dashboard'),

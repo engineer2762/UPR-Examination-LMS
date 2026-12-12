@@ -1,12 +1,8 @@
 """Serialise database state into the shape the frontend's `DATA` object expects.
 
 Every query is scoped by the requesting user's role (server-side data isolation):
-  University Admin (Controller) -> everything, including the audit trail;
-  Assistant Controller -> every college for examination work, but NO audit trail, fee,
-      admission or account-management data;
-  College Admin -> own college only;
+  University Admin -> everything;  College Admin -> own college only;
   Teacher -> own course offerings and their students;  Student -> own record only.
-The audit trail is delivered to the University Admin (Controller) only.
 """
 from datetime import date
 
@@ -42,22 +38,20 @@ def build(user, scope=''):
     role = user.role
     is_sa, is_ca, is_t, is_s = (role == 'UNIVERSITY_ADMIN', role == 'COLLEGE_ADMIN',
                                 role == 'TEACHER', role == 'STUDENT')
-    is_ac = role == 'ASSISTANT_CONTROLLER'
-    is_uni = is_sa or is_ac                # the two university-level roles
     college_code = user.college_code if (is_ca or is_t) else ''
-    # University-level users may work inside ONE affiliated college (server-side campus selection).
-    scope = (scope or '').strip().upper() if is_uni else ''
+    # University admin may work inside ONE affiliated college (server-side campus selection).
+    scope = (scope or '').strip().upper() if is_sa else ''
     if scope and not College.objects.filter(code=scope).exists():
         scope = ''
     focus = college_code or scope          # college whose data every list below is limited to
-    scoped = bool(is_ca or (is_uni and scope))
+    scoped = bool(is_ca or (is_sa and scope))
 
     # ---- scoped querysets
     off_qs = CourseOffering.objects.select_related(
         'college', 'course__program', 'course__semester', 'semester', 'session', 'teacher', 'lock').prefetch_related('marks_sheets')
     stu_qs = StudentProfile.objects.select_related(
         'user', 'college__academic_session', 'admission_session', 'program', 'current_semester', 'result', 'dmc',
-        'transcript', 'degree').prefetch_related(
+        'transcript', 'degree', 'category').prefetch_related(
         'challans', 'penalties', 'course_enrollments',
         Prefetch('roll_number_slips', queryset=RollNumberSlip.objects.select_related('session'))).order_by('roll_number')
     if scoped:
@@ -87,7 +81,7 @@ def build(user, scope=''):
         enr_by_off.setdefault(e.course_offering_id, []).append(e)
 
     D = {'today': iso(S.today()), 'role': role}
-    if is_uni:
+    if is_sa:
         colleges_qs = College.objects.all()
     elif is_s:
         colleges_qs = College.objects.filter(pk=students[0].college_id) if students else College.objects.none()
@@ -120,22 +114,18 @@ def build(user, scope=''):
                       'affNo': c.affiliation_number, 'affDate': iso(c.affiliation_date)} for c in colleges_qs]
     D['seats'] = {f'{cp.college.code}|{cp.program.code}': cp.seats
                   for cp in CollegeProgram.objects.select_related('college', 'program').filter(is_active=True)
-                  if cp.seats and (is_uni or cp.college.code == (college_code or ''))}
+                  if cp.seats and (is_sa or cp.college.code == (college_code or ''))}
     D['catalog'] = [{'dept': c.program.department.code if c.program.department_id else '',
                      'deptName': c.program.department.name if c.program.department_id else 'Unassigned',
                      'progId': c.program.code, 'program': c.program.name, 'sem': c.semester.number, 'code': c.code,
                      'title': c.title, 'cr': c.credit_hours}
-                    for c in Course.objects.select_related('program__department', 'semester').order_by('program__code', 'semester__number', 'code')] if is_uni or is_ca else []
+                    for c in Course.objects.select_related('program__department', 'semester').order_by('program__code', 'semester__number', 'code')] if is_sa or is_ca else []
     sc = College.objects.filter(code=scope).first() if scope else None
     D['campus'] = {'id': sc.code, 'pk': sc.id, 'name': sc.name} if sc else None
     D['sessionRows'] = [{'id': s.id, 'name': s.name, 'start': iso(s.start_date), 'end': iso(s.end_date),
                          'status': s.get_status_display()} for s in AcademicSession.objects.order_by('-start_date')]
-    D['admins'], D['controllers'] = [], []
+    D['admins'] = []
     if is_sa:
-        D['controllers'] = [{'id': 'C%02d' % u.id, 'pk': u.id, 'name': u.get_full_name() or u.username, 'user': u.username,
-                             'email': u.email, 'status': 'Active' if u.is_active else 'Inactive',
-                             'desig': u.designation, 'joined': iso(u.joining_date), 'dept': u.department}
-                            for u in User.objects.filter(role='ASSISTANT_CONTROLLER').order_by('username')]
         D['admins'] = [{'id': 'A%02d' % u.id, 'pk': u.id, 'name': u.get_full_name() or u.username, 'user': u.username,
                         'college': u.college_code, 'email': u.email, 'status': 'Active' if u.is_active else 'Inactive',
                         'desig': u.designation, 'joined': iso(u.joining_date), 'dept': u.department, 'custom': u.custom_data or {}}
@@ -168,7 +158,8 @@ def build(user, scope=''):
             'lock': 'Locked' if (lk and lk.is_locked) else 'Unlocked', 'central': bool(lk and lk.is_locked and lk.central),
             'sched': iso(lk.sched_date) if lk else '', 'schedType': (lk.sched_type if lk and lk.sched_date else ''),
             'base': base, 'session': o.session.name, 'last': iso(last.date()) if last else '—',
-            'rolls': rolls_by_off.get(o.id, []), 'mk': mk})
+            'rolls': rolls_by_off.get(o.id, []), 'mk': mk, 'section': o.section,
+            'ctype': c.course_type, 'collegeName': o.college.name})
     # percentage per roll for submitted courses (award lists / monitoring)
     by_off = {o.id: o for o in offerings}
     if not is_s:
@@ -188,7 +179,7 @@ def build(user, scope=''):
     ).prefetch_related('entries__student__user')
     if scoped:
         cutlists_qs = cutlists_qs.filter(college__code=focus)
-    elif not is_uni:
+    elif not is_sa:
         cutlists_qs = cutlists_qs.none()
     D['cutlists'] = [{
         'id': c.pk, 'offering': c.offering_id, 'collegeId': c.college.code,
@@ -226,6 +217,8 @@ def build(user, scope=''):
         pt, sn = S.ptype(p), S.sem_no(p)
         base = {'idx': idx, 'pk': p.id, 'roll': p.roll_number, 'name': p.user.get_full_name() or p.user.username,
                 'photo': photo_url(p.user),
+                'admSession': p.admission_session.name if p.admission_session_id else '',
+                'catId': p.category_id or 0, 'category': p.category.name if p.category_id else '',
                 'collegeId': p.college.code, 'college': p.college.name, 'progId': p.program.code,
                 'program': p.program.name, 'ptype': pt, 'disc': p.program.discipline, 'sem': sn,
                 'session': student_session(p),
@@ -266,16 +259,12 @@ def build(user, scope=''):
 
     # ---- fees
     fq = FeePayment.objects.select_related('college')
-    if is_ac:                                # fee records are not part of examination management
-        fq = fq.none()
-    elif scoped:
+    if scoped:
         fq = fq.filter(college__code=focus)
     elif is_t or is_s:
         fq = fq.none()
     student_challans = StudentChallan.objects.select_related('student__college', 'student__program', 'student__user')
-    if is_ac:
-        student_challans = student_challans.none()
-    elif scoped:
+    if scoped:
         student_challans = student_challans.filter(student__college__code=focus)
     elif is_t or is_s:
         student_challans = student_challans.none()
@@ -306,11 +295,12 @@ def build(user, scope=''):
                        'updated': iso(d.updated_deadline) or '—',
                        'status': 'Updated' if d.updated_deadline else 'Original'}
                       for d in sched_qs]
-    # ---- audit: visible to the University Admin (Controller) ONLY. College admins, the Assistant
-    # Controller, teachers and students never receive audit rows.
-    aq = AuditLog.objects.all() if is_sa else AuditLog.objects.none()
-    if is_sa and scoped:
+    # ---- audit
+    aq = AuditLog.objects.all()
+    if scoped:
         aq = aq.filter(college_code=focus)
+    elif is_t or is_s:
+        aq = aq.none()
     D['audit'] = [{'when': a.when.astimezone().strftime('%Y-%m-%d %H:%M'), 'user': a.user_name, 'role': a.role,
                    'college': a.college_code or '—', 'activity': a.activity, 'module': a.module,
                    'ref': a.reference, 'status': a.status} for a in aq[:300]]
@@ -360,10 +350,8 @@ def build(user, scope=''):
                            for r in (students[0].transcript_requests.all() if students else [])]
         D['myPenaltyBlock'] = bool(students and S.has_blocking_penalty(students[0]))
     # ---- admissions (college admin: own college; university admin: read-only, honours campus scope)
-    adm_qs = AdmissionApplication.objects.select_related('college', 'program', 'session', 'student').prefetch_related('documents')
-    if is_ac:                                # applicant CNIC / documents are not part of examination management
-        adm_qs = adm_qs.none()
-    elif scoped:
+    adm_qs = AdmissionApplication.objects.select_related('college', 'program', 'session', 'student', 'category').prefetch_related('documents')
+    if scoped:
         adm_qs = adm_qs.filter(college__code=focus)
     elif not is_sa:
         adm_qs = adm_qs.none()
@@ -375,11 +363,14 @@ def build(user, scope=''):
                         'remarks': a.remarks, 'date': iso(a.created_at.date()),
                         'tracking': a.tracking_code, 'source': a.get_source_display(), 'fee': float(a.fee_amount),
                         'feeStatus': a.get_fee_status_display(), 'challan': a.challan_no,
+                        'test': a.entry_test_marks, 'testTotal': a.entry_test_total, 'eligible': a.eligible,
+                        'catId': a.category_id or 0, 'category': a.category.name if a.category_id else '',
+                        'ptype': S.PTYPE_LABEL.get(a.program.degree_type, a.program.degree_type),
                         'docs': [{'id': d.id, 'kind': d.get_kind_display(), 'name': d.original_name, 'size': d.size}
                                  for d in a.documents.all()]} for a in adm_qs]
     # ---- notice board: published notices that apply to this user's college / audience
     nq = Notice.objects.select_related('college', 'posted_by').filter(is_published=True)
-    if is_uni:
+    if is_sa:
         nq = Notice.objects.select_related('college', 'posted_by')
         if scope:
             nq = nq.filter(college__code__in=[scope]) | nq.filter(college__isnull=True)
@@ -392,7 +383,7 @@ def build(user, scope=''):
         elif is_t:
             nq = nq.filter(audience__in=['ALL', 'STAFF'])
         # college admins see every notice of their own college (they manage all audiences)
-    if not (is_uni or is_ca):
+    if not (is_sa or is_ca):
         nq = nq.filter(models.Q(expires_on__isnull=True) | models.Q(expires_on__gte=date.today()))
     D['notices'] = [{'id': n.id, 'expires': iso(n.expires_on), 'title': n.title, 'body': n.body, 'audience': n.get_audience_display(),
                      'audCode': n.audience, 'collegeId': n.college.code if n.college_id else '',
@@ -403,7 +394,7 @@ def build(user, scope=''):
     cf = CustomField.objects.select_related('college').filter(is_active=True) if not is_sa else CustomField.objects.select_related('college')
     if scoped:
         cf = cf.filter(college__isnull=True) | cf.filter(college__code=focus)
-    elif not is_uni:
+    elif not is_sa:
         cf = cf.none()
     D['customFields'] = [{'id': f.id, 'label': f.label, 'entity': f.entity, 'kind': f.kind,
                           'choices': [c.strip() for c in f.choices.split(',') if c.strip()],
@@ -477,17 +468,19 @@ def build(user, scope=''):
     for at in NoticeAttachment.objects.filter(notice_id__in=nids):
         att_map.setdefault(at.notice_id, []).append({'id': at.id, 'name': at.original_name, 'size': at.size})
     read_mine = set(NoticeRead.objects.filter(notice_id__in=nids, user=user).values_list('notice_id', flat=True))
-    if is_uni or is_ca:
+    if is_sa or is_ca:
         for r in NoticeRead.objects.filter(notice_id__in=nids).values('notice_id').annotate(c=models.Count('id')):
             read_cnt[r['notice_id']] = r['c']
     for n in D['notices']:
         n['attach'], n['read'], n['readCount'] = att_map.get(n['id'], []), n['id'] in read_mine, read_cnt.get(n['id'], 0)
     D['ME'] = ME
+    from apps.exams import bootstrap_lms
+    bootstrap_lms.add(D, user, focus, scoped, students, offerings)
     D['me_email'] = user.email
     D['user'] = {'username': user.username, 'name': user.get_full_name() or user.username, 'role': role,
                  'college': college_code}
     req_qs = ResultModificationRequest.objects.select_related('student__user', 'student__college', 'requested_by', 'reviewed_by')
-    if is_uni:
+    if is_sa:
         if scope:
             req_qs = req_qs.filter(student__college__code=scope)
     elif is_ca:
